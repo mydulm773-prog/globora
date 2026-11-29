@@ -156,7 +156,7 @@ export default function HomePage() {
 
   const pageTitle = active === "Home" ? "Your Feed" : active;
 
-  if (!isAuthenticated) {
+  if (false) {
     return (
       <main className="auth-shell">
         <section className="auth-brand-panel">
