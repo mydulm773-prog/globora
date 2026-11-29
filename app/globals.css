@@ -233,3 +233,275 @@
     opacity: 1 !important;
   }
 }
+
+/* GLOBORA PREMIUM UI 2026 */
+
+:root {
+  --ink: #172554;
+  --muted: #8491a8;
+  --line: #e9edf5;
+  --blue: #4f63e9;
+  --blue2: #394bc9;
+  --bg: #f4f6fc;
+  --card: #ffffff;
+}
+
+body {
+  background: #f4f6fc;
+  color: #172554;
+  letter-spacing: -.1px;
+}
+
+.app-shell {
+  background: #f4f6fc;
+}
+
+.sidebar {
+  box-shadow: 4px 0 25px rgba(31, 48, 91, .025);
+}
+
+.brand {
+  font-size: 23px;
+  letter-spacing: 1.5px;
+}
+
+.brand-mark {
+  background: linear-gradient(135deg, #657cf9, #403acb);
+  border-radius: 13px;
+  box-shadow: 0 7px 20px #5267e94a;
+}
+
+.nav-item {
+  height: 47px;
+  border-radius: 12px;
+  transition: .2s ease;
+}
+
+.nav-item.active {
+  background: linear-gradient(110deg, #edf0ff, #f4f5ff);
+  box-shadow: inset 3px 0 #5267ed;
+}
+
+.topbar {
+  background: rgba(255,255,255,.92);
+  backdrop-filter: blur(18px);
+}
+
+.search-box {
+  background: #f4f6fb;
+  border-radius: 14px;
+  transition: .2s ease;
+}
+
+.search-box:focus-within {
+  border-color: #9ba9ff;
+  box-shadow: 0 0 0 4px #5267ed12;
+}
+
+.content-wrap {
+  padding-top: 35px;
+}
+
+.page-heading h1 {
+  letter-spacing: -1.2px;
+}
+
+.primary-btn {
+  background: linear-gradient(135deg, #657af8, #4246cf);
+  border-radius: 12px;
+  box-shadow: 0 7px 18px #5267e933;
+  transition: .2s ease;
+}
+
+.primary-btn:hover {
+  box-shadow: 0 10px 23px #5267e944;
+}
+
+.stories-section,
+.composer-card,
+.post-card {
+  border: 1px solid #e9edf5;
+  border-radius: 18px;
+  box-shadow: 0 5px 22px rgba(35, 52, 95, .035);
+  transition: box-shadow .2s ease, transform .2s ease;
+}
+
+.stories-section {
+  padding: 19px;
+}
+
+.story-ring {
+  width: 56px;
+  height: 56px;
+  padding: 3px;
+}
+
+.story small {
+  font-weight: 600;
+}
+
+.composer-card {
+  padding: 19px;
+}
+
+.composer-top > button {
+  background: #f4f6fb;
+  border: 1px solid #edf0f6;
+  transition: .2s;
+}
+
+.composer-top > button:hover {
+  background: #eef1ff;
+}
+
+.composer-actions button {
+  border-radius: 10px;
+  transition: .2s;
+}
+
+.composer-actions button:hover {
+  background: #eef1ff;
+  color: #4f63e9;
+}
+
+.post-card {
+  padding: 19px;
+  margin-bottom: 18px;
+}
+
+.post-card:hover {
+  box-shadow: 0 9px 30px rgba(35, 52, 95, .065);
+}
+
+.post-avatar {
+  border: 2px solid #edf0ff;
+}
+
+.post-author b {
+  font-size: 13px;
+}
+
+.post-text {
+  font-size: 13px;
+  line-height: 1.8;
+  color: #43516c;
+}
+
+.post-image {
+  border-radius: 14px;
+  max-height: 450px;
+}
+
+.post-actions button {
+  border-radius: 11px;
+  transition: .2s ease;
+}
+
+.post-actions button:hover {
+  background: #f0f2ff;
+  color: #4f63e9;
+}
+
+.post-actions button.liked {
+  background: #fff0f3;
+  color: #ed5578;
+}
+
+.rightbar {
+  box-shadow: -4px 0 25px rgba(31, 48, 91, .025);
+}
+
+.trend-card {
+  border-radius: 16px;
+  background: #fff;
+}
+
+.trend-row {
+  transition: .2s;
+}
+
+.trend-row:hover {
+  padding-left: 5px;
+  color: #4f63e9;
+}
+
+.person-row {
+  padding: 5px;
+  border-radius: 12px;
+  transition: .2s;
+}
+
+.person-row:hover {
+  background: #f6f7fc;
+}
+
+.follow-btn {
+  border-radius: 9px;
+}
+
+.world-card {
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 90% 10%, #6f82ff66, transparent 40%),
+    linear-gradient(140deg, #182b62, #4656d2);
+  box-shadow: 0 10px 25px #283c9133;
+}
+
+.modal {
+  border-radius: 20px;
+  box-shadow: 0 25px 80px #101a2d35;
+}
+
+.modal textarea {
+  line-height: 1.7;
+}
+
+.toast {
+  border-radius: 13px;
+  box-shadow: 0 10px 35px #14213b30;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #657af8;
+  outline-offset: 3px;
+}
+
+@media(max-width:720px) {
+  .content-wrap {
+    padding: 22px 12px 35px;
+  }
+
+  .stories-section,
+  .composer-card,
+  .post-card {
+    border-radius: 15px;
+  }
+
+  .post-card {
+    padding: 14px;
+  }
+
+  .post-image {
+    border-radius: 12px;
+  }
+
+  .page-heading h1 {
+    font-size: 25px;
+  }
+
+  .topbar {
+    box-shadow: 0 3px 15px #17243b08;
+  }
+}
+
+@media(prefers-reduced-motion:no-preference) {
+  .nav-item,
+  .primary-btn,
+  .post-card,
+  .icon-btn {
+    transition: all .2s ease;
+  }
+}
+
