@@ -1,0 +1,993 @@
+
+"use client";
+
+import {
+useState } from "react";
+import {
+  Globe2, Home, Search, Bell, UserRound, Plus,
+  Heart, MessageCircle, Send, Compass, Film,
+  Image as ImageIcon, X, Users
+} from "lucide-react";
+
+type Post = {
+  id: number;
+  name: string;
+  avatar: string;
+  text: string;
+  image: string;
+  likes: number;
+  liked: boolean;
+  comments: string[];
+};
+
+const initialPosts: Post[] = [
+  {
+    id: 1,
+    name: "Olivia Bennett",
+    avatar: "O",
+    text: "Enjoying the beautiful moments of life! ✨🌍",
+    image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=1000",
+    likes: 1240,
+    liked: false,
+    comments: []
+  },
+  {
+    id: 2,
+    name: "Alex Morgan",
+    avatar: "A",
+    text: "Dream big. Work hard. Stay inspired. 🚀",
+    image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1000",
+    likes: 856,
+    liked: false,
+    comments: []
+  }
+];
+
+export default function HomePage() {
+  const [posts, setPosts] = useState(initialPosts);
+  const [search, setSearch] = useState("");
+  const [comment, setComment] = useState<Record<number, string>>({});
+  const [following, setFollowing] = useState<number[]>([]);
+  const [tab, setTab] = useState("Home");
+  const [showProfile, setShowProfile] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showComposer, setShowComposer] = useState(false);
+  const [newText, setNewText] = useState("");
+  const [newImage, setNewImage] = useState("");
+  const [notice, setNotice] = useState("");
+
+  function notify(message: string) {
+    setNotice(message);
+    setTimeout(() => setNotice(""), 2500);
+  }
+
+  function toggleLike(id: number) {
+    setPosts(old => old.map(p =>
+      p.id === id
+        ? {
+            ...p,
+            liked: !p.liked,
+            likes: p.likes + (p.liked ? -1 : 1)
+          }
+        : p
+    ));
+  }
+
+  function addComment(id: number) {
+    const value = comment[id]?.trim();
+    if (!value) return;
+
+    setPosts(old => old.map(p =>
+      p.id === id
+        ? { ...p, comments: [...p.comments, value] }
+        : p
+    ));
+
+    setComment(old => ({ ...old, [id]: "" }));
+    notify("Comment added!");
+  }
+
+  function toggleFollow(id: number) {
+    setFollowing(old =>
+      old.includes(id)
+        ? old.filter(x => x !== id)
+        : [...old, id]
+    );
+  }
+
+  function createPost() {
+    if (!newText.trim() && !newImage.trim()) {
+      notify("Write something first!");
+      return;
+    }
+
+    setPosts(old => [{
+      id: Date.now(),
+      name: "Alex Morgan",
+      avatar: "A",
+      text: newText,
+      image: newImage,
+      likes: 0,
+      liked: false,
+      comments: []
+    }, ...old]);
+
+    setNewText("");
+    setNewImage("");
+    setShowComposer(false);
+    setTab("Home");
+    notify("Post published!");
+  }
+
+  const visiblePosts = posts.filter(p =>
+    (p.name + p.text).toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <main className="app">
+      <header className="topbar">
+        <div className="brand">
+          <Globe2 size={30}/>
+          <span>GLOBORA</span>
+        </div>
+
+        <div className="search">
+          <Search size={19}/>
+          <input
+            placeholder="Search people and posts..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+
+        <div className="top-actions">
+          <button onClick={() => setShowNotifications(true)}>
+            <Bell/>
+          </button>
+          <button onClick={() => setShowProfile(true)}>
+            <UserRound/>
+          </button>
+        </div>
+      </header>
+
+      <div className="layout">
+        <aside className="sidebar">
+          <div className="my-profile">
+            <div className="avatar big">A</div>
+            <h3>Alex Morgan</h3>
+            <p>@alexmorgan</p>
+          </div>
+
+          {[
+            ["Home", Home],
+            ["Explore", Compass],
+            ["Videos", Film],
+            ["Messages", MessageCircle],
+            ["Profile", UserRound]
+          ].map(([name, Icon]: any) => (
+            <button
+              key={name}
+              className={tab === name ? "nav active" : "nav"}
+              onClick={() => {
+                setTab(name);
+                if (name === "Profile") setShowProfile(true);
+                else if (name === "Messages") notify("Messages coming soon!");
+              }}
+            >
+              <Icon size={20}/>
+              {name}
+            </button>
+          ))}
+
+          <button className="create-btn" onClick={() => setShowComposer(true)}>
+            <Plus size={20}/> Create Post
+          </button>
+
+          <p className="sidebar-footer">🌍 Connecting the world</p>
+        </aside>
+
+        <section className="feed">
+          <div className="welcome">
+            <div>
+              <small>YOUR WORLD. YOUR PEOPLE.</small>
+              <h1>Welcome to <span>GLOBORA</span></h1>
+              <p>Discover stories, people and inspiration.</p>
+            </div>
+            <Globe2 size={45}/>
+          </div>
+
+          <div className="stories-card">
+            <h3>Stories</h3>
+            <div className="stories">
+              {["+", "O", "A", "S", "D", "E"].map((s, i) => (
+                <button
+                  key={i}
+                  onClick={() => notify(i === 0 ? "Create a story coming soon!" : "Story coming soon!")}
+                >
+                  <div className={i === 0 ? "story own" : "story-avatar"}>
+                    {s}
+                  </div>
+                  <small>{["Your Story", "Olivia", "Alex", "Sophia", "Daniel", "Emma"][i]}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="composer">
+            <div className="avatar">A</div>
+            <button onClick={() => setShowComposer(true)}>
+              What's happening, Alex?
+            </button>
+            <button onClick={() => setShowComposer(true)}>
+              <ImageIcon color="#1687ed"/>
+            </button>
+          </div>
+
+          <div className="section-title">
+            <h2>{tab === "Explore" ? "Explore Posts" : "Your Feed"}</h2>
+            <span>Latest posts</span>
+          </div>
+
+          {visiblePosts.map(post => (
+            <article className="post" key={post.id}>
+              <div className="post-header">
+                <div className="avatar">{post.avatar}</div>
+                <div className="post-user">
+                  <strong>{post.name}</strong>
+                  <small>@{post.name.toLowerCase().replace(" ", "")} · Public</small>
+                </div>
+                <button
+                  className="follow"
+                  onClick={() => toggleFollow(post.id)}
+                >
+                  {following.includes(post.id) ? "Following" : "Follow"}
+                </button>
+              </div>
+
+              <p className="post-text">{post.text}</p>
+
+              {post.image && (
+                <img className="post-image" src={post.image} alt="Post"/>
+              )}
+
+              <div className="post-stats">
+                <span>❤️ {post.likes.toLocaleString()} likes</span>
+                <span>{post.comments.length} comments</span>
+              </div>
+
+              <div className="post-actions">
+                <button
+                  className={post.liked ? "liked" : ""}
+                  onClick={() => toggleLike(post.id)}
+                >
+                  <Heart size={19}/> Like
+                </button>
+                <button
+                  onClick={() => document.getElementById("comment-" + post.id)?.focus()}
+                >
+                  <MessageCircle size={19}/> Comment
+                </button>
+                <button onClick={() => notify("Share feature coming soon!")}>
+                  <Send size={19}/> Share
+                </button>
+              </div>
+
+              {post.comments.map((c, i) => (
+                <div className="comment" key={i}>
+                  <strong>Alex Morgan:</strong> {c}
+                </div>
+              ))}
+
+              <div className="comment-box">
+                <div className="avatar mini">A</div>
+                <input
+                  id={"comment-" + post.id}
+                  placeholder="Write a comment..."
+                  value={comment[post.id] || ""}
+                  onChange={e => setComment(old => ({
+                    ...old,
+                    [post.id]: e.target.value
+                  }))}
+                  onKeyDown={e => {
+                    if (e.key === "Enter") addComment(post.id);
+                  }}
+                />
+                <button onClick={() => addComment(post.id)}>
+                  <Send size={18}/>
+                </button>
+              </div>
+            </article>
+          ))}
+
+          {visiblePosts.length === 0 && (
+            <p className="empty">No posts found.</p>
+          )}
+        </section>
+
+        <aside className="rightbar">
+          <div className="right-card">
+            <h3>People to follow</h3>
+            {["Sophia Williams", "Daniel Smith", "Emma Wilson"].map((name, i) => (
+              <div className="suggestion" key={name}>
+                <div className="avatar">{["S", "D", "E"][i]}</div>
+                <div>
+                  <strong>{name}</strong>
+                  <small>Suggested for you</small>
+                </div>
+                <button onClick={() => notify("Follow feature coming soon!")}>+</button>
+              </div>
+            ))}
+          </div>
+
+          <div className="right-card trends">
+            <h3>Trending topics</h3>
+            <p>#GLOBORA</p>
+            <p>#Photography</p>
+            <p>#TravelTheWorld</p>
+            <p>#Inspiration</p>
+          </div>
+        </aside>
+      </div>
+
+      <nav className="mobile-nav">
+        {[
+          ["Home", Home],
+          ["Explore", Compass],
+          ["Create", Plus],
+          ["Videos", Film],
+          ["Profile", UserRound]
+        ].map(([name, Icon]: any) => (
+          <button
+            key={name}
+            onClick={() => {
+              if (name === "Create") setShowComposer(true);
+              else if (name === "Profile") setShowProfile(true);
+              else setTab(name);
+            }}
+          >
+            <Icon size={22}/>
+            <small>{name}</small>
+          </button>
+        ))}
+      </nav>
+
+      {showComposer && (
+        <div className="overlay" onClick={() => setShowComposer(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-head">
+              <h2>Create Post</h2>
+              <button onClick={() => setShowComposer(false)}><X/></button>
+            </div>
+            <textarea
+              placeholder="What's on your mind?"
+              value={newText}
+              onChange={e => setNewText(e.target.value)}
+            />
+            <input
+              placeholder="Image URL (optional)"
+              value={newImage}
+              onChange={e => setNewImage(e.target.value)}
+            />
+            <button
+ grep -n -A 25 -B 15 "Publish Post" app/page.tsx
+357-            <div className="modal-head">
+358-              <h2>Create Post</h2>
+359-              <button onClick={() => setShowComposer(false)}><X/></button>
+360-            </div>
+361-            <textarea
+362-              placeholder="What's on your mind?"
+363-              value={newText}
+364-              onChange={e => setNewText(e.target.value)}
+365-            />
+366-            <input
+367-              placeholder="Image URL (optional)"
+368-              value={newImage}
+369-              onChange={e => setNewImage(e.target.value)}
+370-            />
+371-            <button
+  className="publish"
+  onClick={() => {
+    alert("Button works!");
+    createPost();
+  }}
+>
+  Publish Post
+</button>
+372:              
+373-            
+374-          
+375-        
+376-     
+377-
+378-      379-        <div className="overlay" onClick={() => s>
+380-          <div className="modal profile-modal" on>
+381-            <div className="modal-head">
+382-              <h2>Your Profile</h2>
+383-              <button onClick={() => setShowProfi>
+384-            </div>
+385-            <div className="profile-avatar">A</di>
+386-            <h2>Alex Morgan</h2>
+387-            <p>@alexmorgan</p>
+
+^G Help      ^O Write Out ^F Where Is  ^K Cut
+^X Exit      ^R Read File ^\ Repl{showProfile && (
+379-        <div className="overlay" onClick={() => setShowProfile(false)}>
+380-          <div className="modal profile-modal" onClick={e => e.stopPropagation()}>
+381-            <div className="modal-head">
+382-              <h2>Your Profile</h2>
+383-              <button onClick={() => setShowProfile(false)}><X/></button>
+384-            </div>
+385-            <div className="profile-avatar">A</div>
+386-            <h2>Alex Morgan</h2>
+387-            <p>@alexmorgan</p>
+388-            <p>Welcome to my GLOBORA profile! 🌍</p>
+389-            <div className="profile-stats">
+390-              <div><strong>{posts.length}</strong><small>Posts</small></div>
+391-              <div><strong>{following.length}</strong><small>Following</small></div>
+392-              <div><strong>0</strong><small>Followers</small></div>
+393-            </div>
+394-          </div>
+395-        </div>
+396-      )}
+397-
+~/globora/globora $ cd ~/globora/globora
+sed -n '330,380p' app/page.tsx
+      </div>
+
+      <nav className="mobile-nav">
+        {[
+          ["Home", Home],
+          ["Explore", Compass],
+          ["Create", Plus],
+          ["Videos", Film],
+          ["Profile", UserRound]
+        ].map(([name, Icon]: any) => (
+          <button
+            key={name}
+            onClick={() => {
+              if (name === "Create") setShowComposer(true);
+              else if (name === "Profile") setShowProfile(true);
+              else setTab(name);
+            }}
+          >
+            <Icon size={22}/>
+            <small>{name}</small>
+          </button>
+        ))}
+      </nav>
+
+      {showComposer && (
+        <div className="overlay" onClick={() => setShowComposer(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-head">
+              <h2>Create Post</h2>
+              <button onClick={() => setShowComposer(false)}><X/></button>
+            </div>
+            <textarea
+              placeholder="What's on your mind?"
+              value={newText}
+              onChange={e => setNewText(e.target.value)}
+            />
+            <input
+              placeholder="Image URL (optional)"
+              value={newImage}
+              onChange={e => setNewImage(e.target.value)}
+            />
+            <button className="publish" onClick={createPost}>
+              Publish Post
+            </button>
+          </div>
+              </div>
+        </div>
+      )}    </div>
+      )}
+
+      {showProfile && (
+        <div className="overlay" onClick={() => setShowProfile(false)}>
+          <div className="modal profile-modal" onClick={e => e.stopPropagation()}>
+~/globora/globora $ cd ~/globora/globora
+sed -n '1,125p' app/page.tsx
+
+"use client";
+
+import {
+useState } from "react";
+import {
+  Globe2, Home, Search, Bell, UserRound, Plus,
+  Heart, MessageCircle, Send, Compass, Film,
+  Image as ImageIcon, X, Users
+} from "lucide-react";
+
+type Post = {
+  id: number;
+  name: string;
+  avatar: string;
+  text: string;
+  image: string;
+  likes: number;
+  liked: boolean;
+  comments: string[];
+};
+
+const initialPosts: Post[] = [
+  {
+    id: 1,
+    name: "Olivia Bennett",
+    avatar: "O",
+    text: "Enjoying the beautiful moments of life! ✨ 🌍",
+    image: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=1000",
+    likes: 1240,
+    liked: false,
+    comments: []
+  },
+  {
+    id: 2,
+    name: "Alex Morgan",
+    avatar: "A",
+    text: "Dream big. Work hard. Stay inspired. 🚀",
+    image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1000",
+    likes: 856,
+    liked: false,
+    comments: []
+  }
+];
+
+export default function HomePage() {
+  const [posts, setPosts] = useState(initialPosts);
+  const [search, setSearch] = useState("");
+  const [comment, setComment] = useState<Record<number, string>>({});
+  const [following, setFollowing] = useState<number[]>([]);
+  const [tab, setTab] = useState("Home");
+  const [showProfile, setShowProfile] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showComposer, setShowComposer] = useState(false);
+  const [newText, setNewText] = useState("");
+  const [newImage, setNewImage] = useState("");
+  const [notice, setNotice] = useState("");
+
+  function notify(message: string) {
+    setNotice(message);
+    setTimeout(() => setNotice(""), 2500);
+  }
+
+  function toggleLike(id: number) {
+    setPosts(old => old.map(p =>
+      p.id === id
+        ? {
+            ...p,
+            liked: !p.liked,
+            likes: p.likes + (p.liked ? -1 : 1)
+          }
+        : p
+    ));
+  }
+
+  function addComment(id: number) {
+    const value = comment[id]?.trim();
+    if (!value) return;
+
+    setPosts(old => old.map(p =>
+      p.id === id
+        ? { ...p, comments: [...p.comments, value] }
+        : p
+    ));
+
+    setComment(old => ({ ...old, [id]: "" }));
+    notify("Comment added!");
+  }
+
+  function toggleFollow(id: number) {
+    setFollowing(old =>
+      old.includes(id)
+        ? old.filter(x => x !== id)
+        : [...old, id]
+    );
+  }
+
+  function createPost() {
+    if (!newText.trim() && !newImage.trim()) {
+      notify("Write something first!");
+      return;
+    }
+
+    setPosts(old => [{
+      id: Date.now(),
+      name: "Alex Morgan",
+      avatar: "A",
+      text: newText,
+      image: newImage,
+      likes: 0,
+      liked: false,
+      comments: []
+    }, ...old]);
+
+    setNewText("");
+    setNewImage("");
+    setShowComposer(false);
+    setTab("Home");
+    notify("Post published!");
+  }
+
+  const visiblePosts = posts.filter(p =>
+    (p.name + p.text).toLowerCase().includes(search.toLowerCase())
+  );
+
+~/globora/globora $ nano app/page.tsx
+~/globora/globora $ nano app/page.tsx
+~/globora/globora $
+          </div>
+        </div>
+      )}
+
+      {showProfile && (
+        <div className="overlay" onClick={() => setShowProfile(false)}>
+          <div className="modal profile-modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-head">
+              <h2>Your Profile</h2>
+              <button onClick={() => setShowProfile(false)}><X/></button>
+            </div>
+            <div className="profile-avatar">A</div>
+            <h2>Alex Morgan</h2>
+            <p>@alexmorgan</p>
+            <p>Welcome to my GLOBORA profile! 🌍</p>
+            <div className="profile-stats">
+              <div><strong>{posts.length}</strong><small>Posts</small></div>
+              <div><strong>{following.length}</strong><small>Following</small></div>
+              <div><strong>0</strong><small>Followers</small></div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showNotifications && (
+        <div className="overlay" onClick={() => setShowNotifications(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-head">
+              <h2>Notifications</h2>
+              <button onClick={() => setShowNotifications(false)}><X/></button>
+            </div>
+            <p>🔔 Welcome to GLOBORA!</p>
+            <p>✨ Your social world starts here.</p>
+          </div>
+        </div>
+      )}
+
+      {notice && <div className="toast">{notice}</div>}
+
+      <style jsx global>{`
+        * { box-sizing: border-box; }
+        body {
+          margin: 0;
+          background: #f3f6fb;
+          color: #182338;
+          font-family: Arial, sans-serif;
+        }
+        button { cursor: pointer; font: inherit; }
+        .app { min-height: 100vh; }
+        .topbar {
+          height: 72px;
+          background: white;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 0 5%;
+          border-bottom: 1px solid #e9edf4;
+          position: sticky;
+          top: 0;
+          z-index: 10;
+          gap: 25px;
+        }
+        .brand {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          color: #1769e0;
+          font-size: 23px;
+          font-weight: 900;
+          letter-spacing: 1px;
+        }
+        .search {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          background: #f2f5fa;
+          border-radius: 30px;
+          padding: 12px 18px;
+          width: 40%;
+          color: #7c899b;
+        }
+        .search input {
+          border: 0;
+          outline: 0;
+          background: transparent;
+          width: 100%;
+        }
+        .top-actions { display: flex; gap: 18px; }
+        .top-actions button, .modal-head button {
+          border: 0;
+          background: #f1f5fa;
+          border-radius: 50%;
+          width: 40px;
+          height: 40px;
+          display: grid;
+          place-items: center;
+          color: #33445e;
+        }
+        .layout {
+          max-width: 1450px;
+          margin: 25px auto;
+          padding: 0 20px;
+          display: grid;
+          grid-template-columns: 220px minmax(0, 650px) 270px;
+          gap: 25px;
+          justify-content: center;
+        }
+        .sidebar, .right-card, .stories-card, .composer, .post, .welcome {
+          background: white;
+          border-radius: 16px;
+          padding: 20px;
+          border: 1px solid #edf0f5;
+        }
+        .sidebar {
+          height: max-content;
+          position: sticky;
+          top: 95px;
+        }
+        .my-profile { text-align: center; padding-bottom: 20px; }
+       .avatar, .profile-avatar {
+          background: linear-gradient(135deg,#1769e0,#8b5cf6);
+          color: white;
+          border-radius: 50%;
+          display: grid;
+          place-items: center;
+          font-weight: bold;
+          flex-shrink: 0;
+          width: 43px;
+          height: 43px;
+        }
+        .avatar.big, .profile-avatar  {
+          width: 75px;
+          height: 75px;
+          border-radius: 50%;
+          background: linear-gradient(135deg,#1769e0,#8b5cf6);
+          color: white;
+          display: grid;
+          place-items: center;
+          font-size: 30px;
+          margin: auto;
+        }
+        .my-profile h3 { margin-bottom: 4px; }
+        .my-profile p, .post-user small, .suggestion small {
+          color: #8b96a8;
+          font-size: 12px;
+          margin: 5px 0;
+        }
+        .nav {
+          display: flex;
+          align-items: center;
+          gap: 13px;
+          border: 0;
+          background: transparent;
+          padding: 13px;
+          width: 100%;
+          border-radius: 10px;
+          color: #66748a;
+          text-align: left;
+          margin: 4px 0;
+        }
+        .nav.active { background: #eaf2ff; color: #1769e0; font-weight: bold; }
+        .create-btn, .publish {
+          background: linear-gradient(120deg,#1769e0,#7049e8);
+          color: white;
+          border: 0;
+          padding: 13px;
+          border-radius: 10px;
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          margin-top: 18px;
+          font-weight: bold;
+        }
+        .sidebar-footer { color: #929caf; font-size: 12px; margin-top: 35px; }
+        .feed { min-width: 0; }
+        .welcome {
+          background: linear-gradient(120deg,#102d61,#2459ad);
+          color: white;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 18px;
+        }
+        .welcome small { letter-spacing: 2px; color: #b7d5ff; }
+        .welcome h1 { font-size: 26px; margin: 12px 0; }
+        .welcome h1 span { color: #74c8ff; }
+        .welcome p { color: #d5e5ff; font-size: 14px; }
+        .stories-card { margin-bottom: 18px; }
+        .stories-card h3 { margin: 0 0 15px; }
+        .stories { display: flex; justify-content: space-between; gap: 10px; }
+        .stories button {
+          border: 0;
+          background: transparent;
+          display: flex;
+          align-items: center;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .story-avatar, .story.own {
+          width: 52px;
+          height: 52px;
+          border-radius: 50%;
+          border: 3px solid #4788f2;
+          display: grid;
+          place-items: center;
+          font-size: 20px;
+          background: #eaf2ff;
+        }
+        .story.own { color: #1769e0; border: 2px dashed #1769e0; }
+        .stories small { font-size: 11px; color: #536078; }
+        .composer { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+        .composer > button:nth-child(2) {
+          flex: 1;
+          text-align: left;
+          border: 0;
+          background: #f3f6fa;
+          color: #8490a2;
+          padding: 13px;
+          border-radius: 25px;
+        }
+        .composer > button:last-child { border: 0; background: white; }
+        .section-title { display: flex; align-items: center; justify-content: space-between; }
+        .section-title h2 { font-size: 19px; }
+        .section-title span { color: #8b96a8; font-size: 12px; }
+        .post { margin-bottom: 18px; }
+        .post-header { display: flex; align-items: center; gap: 12px; }
+        .post-user { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+        .follow {
+          border: 0;
+          background: #eaf2ff;
+          color: #1769e0;
+          border-radius: 20px;
+          padding: 8px 15px;
+        }
+        .post-text { line-height: 1.6; margin: 18px 0; }
+        .post-image {
+          width: 100%;
+          max-height: 430px;
+          object-fit: cover;
+          border-radius: 12px;
+        }
+        .post-stats {
+          display: flex;
+          justify-content: space-between;
+          color: #8793a5;
+          font-size: 12px;
+          padding: 14px 0;
+          border-bottom: 1px solid #edf0f5;
+        }
+        .post-actions { display: flex; justify-content: space-around; padding: 10px 0; }
+        .post-actions button {
+          display: flex;
+          gap: 7px;
+          align-items: center;
+          border: 0;
+          background: transparent;
+          color: #64738a;
+        }
+        .post-actions button.liked { color: #e54265; }
+        .comment { background: #f4f6fa; padding: 10px; border-radius: 10px; margin: 7px 0; font-size: 13px; }
+        .comment-box { display: flex; gap: 9px; align-items: center; margin-top: 10px; }
+        .comment-box input {
+          flex: 1;
+          border: 0;
+          outline: 0;
+          background: #f3f6fa;
+          border-radius: 20px;
+          padding: 12px;
+          min-width: 0;
+        }
+        .comment-box button { border: 0; background: white; color: #1769e0; }
+        .mini { width: 32px; height: 32px; }
+        .right-card { margin-bottom: 18px; }
+        .right-card h3 { margin-top: 0; font-size: 16px; }
+        .suggestion { display: flex; align-items: center; gap: 9px; margin: 18px 0; }
+        .suggestion > div:nth-child(2) { flex: 1; min-width: 0; }
+        .suggestion strong { font-size: 12px; display: block; }
+        .suggestion button { border: 0; background: #eaf2ff; color: #1769e0; border-radius: 50%; width: 30px; height: 30px; }
+        .trends p { color: #1769e0; font-size: 13px; }
+        .overlay {
+          position: fixed;
+          inset: 0;
+          background: #07152b99;
+          display: grid;
+          place-items: center;
+          z-index: 30;
+          padding: 15px;
+        }
+        .modal {
+          background: white;
+          padding: 23px;
+          border-radius: 18px;
+          width: min(450px,100%);
+        }
+        .modal-head { display: flex; justify-content: space-between; align-items: center; }
+        .modal textarea, .modal input {
+          width: 100%;
+          padding: 13px;
+          margin: 10px 0;
+          border: 1px solid #dce3ed;
+          border-radius: 10px;
+          font: inherit;
+        }
+        .modal textarea { min-height: 120px; resize: vertical; }
+        .profile-modal { text-align: center; }
+        .profile-modal .modal-head { text-align: left; }
+        .profile-stats { display: flex; justify-content: space-around; margin-top: 25px; }
+        .profile-stats div { display: flex; flex-direction: column; gap: 5px; }
+        .profile-stats small { color: #8b96a8; }
+        .toast {
+          position: fixed;
+          bottom: 85px;
+          left: 50%;
+          transform: translateX(-50%);
+          background: #172b4d;
+          color: white;
+          padding: 13px 22px;
+          border-radius: 25px;
+          z-index: 50;
+          white-space: nowrap;
+        }
+        .empty { text-align: center; padding: 30px; color: #8793a5; }
+        .mobile-nav { display: none; }
+
+        @media(max-width:1050px) {
+          .layout { grid-template-columns: 190px minmax(0,650px); }
+          .rightbar { display: none; }
+        }
+        @media(max-width:650px) {
+          .topbar { height: 60px; padding: 0 13px; gap: 10px; }
+          .brand { font-size: 17px; gap: 5px; }
+          .brand svg { width: 23px; }
+          .search { width: auto; flex: 1; padding: 9px; }
+          .search input { min-width: 0; font-size: 11px; }
+          .top-actions { gap: 5px; }
+          .top-actions button { width: 34px; height: 34px; }
+          .sidebar { display: none; }
+          .layout { display: block; padding: 0 10px; margin: 12px auto 85px; }
+          .welcome { padding: 16px; }
+          .welcome h1 { font-size: 21px; }
+          .welcome > svg { width: 30px; }
+          .stories-card, .composer, .post { padding: 14px; }
+          .stories { overflow-x: auto; justify-content: flex-start; }
+          .stories button { min-width: 55px; }
+          .post-image { max-height: 300px; }
+          .mobile-nav {
+            display: flex;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 65px;
+            background: white;
+            border-top: 1px solid #e7ebf1;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 20;
+          }
+          .mobile-nav button {
+            border: 0;
+            background: transparent;
+            color: #62718a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+          }
+          .mobile-nav small { font-size: 10px; }
+        }
+      `}</style>
+    </main>
+  );
+}
+
