@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type SearchType = "web" | "images" | "videos" | "news";
 
@@ -65,12 +65,11 @@ export default function SearchPage() {
 
   const t = labels[lang];
 
-  async function handleSearch(event: React.FormEvent) {
-    event.preventDefault();
-
-    const text = query.trim();
-    if (!text) return;
-
+  async function runSearch(
+    text: string,
+    searchType: SearchType,
+    searchLang: "en" | "bn"
+  ) {
     setLoading(true);
     setError("");
     setResults([]);
@@ -78,7 +77,7 @@ export default function SearchPage() {
 
     try {
       const response = await fetch(
-        `/api/search?q=${encodeURIComponent(text)}&type=${type}&lang=${lang}`
+        `/api/search?q=${encodeURIComponent(text)}&type=${searchType}&lang=${searchLang}`
       );
 
       const data = (await response.json()) as SearchResponse;
@@ -95,6 +94,36 @@ export default function SearchPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const initialQuery = params.get("q")?.trim();
+    const requestedType = params.get("type");
+
+    const validTypes: SearchType[] = [
+      "web", "images", "videos", "news"
+    ];
+
+    const initialType: SearchType =
+      validTypes.includes(requestedType as SearchType)
+        ? (requestedType as SearchType)
+        : "web";
+
+    if (initialQuery) {
+      setQuery(initialQuery);
+      setType(initialType);
+      void runSearch(initialQuery, initialType, "en");
+    }
+  }, []);
+
+  async function handleSearch(event: React.FormEvent) {
+    event.preventDefault();
+
+    const text = query.trim();
+    if (!text) return;
+
+    await runSearch(text, type, lang);
   }
 
   const tabs: { id: SearchType; label: string }[] = [
