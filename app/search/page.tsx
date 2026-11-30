@@ -1,0 +1,248 @@
+"use client";
+
+import { useState } from "react";
+
+type SearchType = "web" | "images" | "videos" | "news";
+
+type SearchResult = {
+  title?: string;
+  url?: string;
+  description?: string;
+  image?: string;
+  source?: string;
+  date?: string;
+};
+
+type SearchResponse = {
+  results?: SearchResult[];
+  count?: number;
+  error?: string;
+};
+
+export default function SearchPage() {
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState<SearchType>("web");
+  const [lang, setLang] = useState<"en" | "bn">("en");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [searched, setSearched] = useState(false);
+
+  const labels = {
+    en: {
+      title: "Discover the world",
+      subtitle: "Search the web, images, videos and news",
+      placeholder: "What are you looking for?",
+      search: "Search",
+      web: "Web",
+      images: "Images",
+      videos: "Videos",
+      news: "News",
+      loading: "Searching...",
+      empty: "No results found. Try another search.",
+      initial: "Enter something to start exploring.",
+      open: "Open result",
+      youtube: "Open YouTube results",
+      results: "results found",
+    },
+    bn: {
+      title: "বিশ্বকে আবিষ্কার করুন",
+      subtitle: "ওয়েব, ছবি, ভিডিও এবং সংবাদ খুঁজুন",
+      placeholder: "আপনি কী খুঁজছেন?",
+      search: "খুঁজুন",
+      web: "ওয়েব",
+      images: "ছবি",
+      videos: "ভিডিও",
+      news: "সংবাদ",
+      loading: "খোঁজা হচ্ছে...",
+      empty: "কোনো ফলাফল পাওয়া যায়নি। অন্য কিছু লিখে দেখুন।",
+      initial: "অনুসন্ধান শুরু করতে কিছু লিখুন।",
+      open: "ফলাফল খুলুন",
+      youtube: "YouTube-এ ভিডিও দেখুন",
+      results: "টি ফলাফল পাওয়া গেছে",
+    },
+  };
+
+  const t = labels[lang];
+
+  async function handleSearch(event: React.FormEvent) {
+    event.preventDefault();
+
+    const text = query.trim();
+    if (!text) return;
+
+    setLoading(true);
+    setError("");
+    setResults([]);
+    setSearched(true);
+
+    try {
+      const response = await fetch(
+        `/api/search?q=${encodeURIComponent(text)}&type=${type}&lang=${lang}`
+      );
+
+      const data = (await response.json()) as SearchResponse;
+
+      if (!response.ok) {
+        throw new Error(data.error || "Search failed");
+      }
+
+      setResults(data.results || []);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Something went wrong."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const tabs: { id: SearchType; label: string }[] = [
+    { id: "web", label: t.web },
+    { id: "images", label: t.images },
+    { id: "videos", label: t.videos },
+    { id: "news", label: t.news },
+  ];
+
+  return (
+    <main className="globora-search-page">
+      <header className="gs-header">
+        <a className="gs-logo" href="/">GLOBORA</a>
+        <button
+          className="gs-language"
+          onClick={() => setLang(lang === "en" ? "bn" : "en")}
+        >
+          {lang === "en" ? "বাংলা" : "English"}
+        </button>
+      </header>
+
+      <section className="gs-hero">
+        <div className="gs-brand-mark">G</div>
+        <h1>{t.title}</h1>
+        <p>{t.subtitle}</p>
+
+        <form className="gs-search-form" onSubmit={handleSearch}>
+          <span className="gs-search-icon">⌕</span>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.placeholder}
+            aria-label={t.placeholder}
+          />
+          <button type="submit" disabled={loading || !query.trim()}>
+            {t.search}
+          </button>
+        </form>
+
+        <nav className="gs-tabs">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              className={type === tab.id ? "active" : ""}
+              onClick={() => {
+                setType(tab.id);
+                setResults([]);
+                setError("");
+                setSearched(false);
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+      </section>
+
+      <section className="gs-results">
+        {loading && <p className="gs-message">{t.loading}</p>}
+
+        {error && <p className="gs-error">{error}</p>}
+
+        {!loading && !error && !searched && (
+          <div className="gs-empty">
+            <div className="gs-empty-icon">✦</div>
+            <p>{t.initial}</p>
+          </div>
+        )}
+
+        {!loading && !error && searched && results.length === 0 && (
+          <p className="gs-message">{t.empty}</p>
+        )}
+
+        {!loading && results.length > 0 && (
+          <>
+            <p className="gs-count">
+              {results.length} {t.results}
+            </p>
+
+            {type === "images" ? (
+              <div className="gs-image-grid">
+                {results.map((item, index) => (
+                  <a
+                    className="gs-image-card"
+                    href={item.url || item.image || "#"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    key={`${item.url}-${index}`}
+                  >
+                    {item.image && (
+                      <img
+                        src={item.image}
+                        alt={item.title || "Search image"}
+                        loading="lazy"
+                      />
+                    )}
+                    <span>{item.title}</span>
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <div className="gs-result-list">
+                {results.map((item, index) => (
+                  <article className="gs-result-card" key={`${item.url}-${index}`}>
+                    {type === "news" && item.image && (
+                      <img
+                        className="gs-news-image"
+                        src={item.image}
+                        alt=""
+                        loading="lazy"
+                      />
+                    )}
+
+                    {item.source && (
+                      <span className="gs-source">{item.source}</span>
+                    )}
+
+                    <h2>{item.title || "Untitled result"}</h2>
+
+                    {item.description && type === "web" && (
+                      <p>{item.description}</p>
+                    )}
+
+                    {item.date && (
+                      <small>{item.date}</small>
+                    )}
+
+                    {item.url && (
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="gs-result-link"
+                      >
+                        {type === "videos" ? t.youtube : t.open} →
+                      </a>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      <footer className="gs-footer">
+        GLOBORA · Discover beyond borders
+      </footer>
+    </main>
+  );
+}
