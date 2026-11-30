@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { supabase } from "../../lib/supabase";
 import {
   Bell, Bookmark, Compass, Film, Globe2, Home, ImagePlus, LogOut, Menu,
@@ -51,6 +51,18 @@ const navItems = [
 export default function HomePage() {
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        setIsAuthenticated(Boolean(session));
+        setAuthLoading(false);
+      }
+    );
+
+    return () => subscription.unsubscribe();
+  }, []);
   const [authName, setAuthName] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -75,6 +87,19 @@ export default function HomePage() {
     window.setTimeout(() => setToast(""), 2400);
   }
 
+
+  async function handleLogout() {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      notify(error.message);
+      return;
+    }
+
+    setIsAuthenticated(false);
+    setAuthPassword("");
+    notify("You have been logged out.");
+  }
 
   async function handleAuth(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -156,7 +181,18 @@ export default function HomePage() {
 
   const pageTitle = active === "Home" ? "Your Feed" : active;
 
-  if (false) {
+  if (authLoading) {
+    return (
+      <main className="auth-shell">
+        <div className="auth-form-wrap">
+          <h2>GLOBORA</h2>
+          <p>Checking your secure session...</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (!isAuthenticated) {
     return (
       <main className="auth-shell">
         <section className="auth-brand-panel">
@@ -231,7 +267,7 @@ export default function HomePage() {
             <button onClick={() => notify("Premium plans are coming soon.")}>Explore Premium <span>→</span></button>
           </div>
           <button className="nav-item" onClick={() => notify("Settings will be available in the next release.")}><Settings size={19}/><span>Settings</span></button>
-          <button className="nav-item" onClick={() => notify("You are viewing a demo account.")}><LogOut size={19}/><span>Log out</span></button>
+          <button className="nav-item" onClick={handleLogout}><LogOut size={19}/><span>Log out</span></button>
           <div className="sidebar-foot">© 2026 GLOBORA · Made for everyone</div>
         </div>
       </aside>
