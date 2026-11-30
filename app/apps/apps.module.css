@@ -1,0 +1,207 @@
+.page {
+  min-height: 100vh;
+  background: #f8faff;
+  color: #202124;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.header {
+  height: 72px;
+  padding: 0 6%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(255,255,255,.94);
+  border-bottom: 1px solid #edf0f5;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #202124;
+  text-decoration: none;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.logoMark {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: white;
+  background: linear-gradient(135deg,#4285f4,#805ad5);
+  font-size: 22px;
+}
+.homeLink {
+  color: #4b5563;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.content {
+  width: min(1050px, 90%);
+  margin: 0 auto;
+}
+.hero {
+  text-align: center;
+  padding: 72px 12px 48px;
+}
+.eyebrow {
+  color: #4285f4;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  margin-bottom: 17px;
+}
+.hero h1 {
+  margin: 0;
+  font-size: clamp(38px, 7vw, 66px);
+  line-height: 1.08;
+  letter-spacing: -2.5px;
+  font-weight: 800;
+}
+.hero h1 span {
+  color: #4285f4;
+}
+.hero p {
+  color: #687386;
+  font-size: 16px;
+  margin: 18px 0 28px;
+}
+.searchBox {
+  width: min(530px, 100%);
+  height: 54px;
+  margin: 0 auto;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: white;
+  border: 1px solid #e4e9f2;
+  border-radius: 30px;
+  color: #8b95a5;
+  box-shadow: 0 5px 22px rgba(40,70,120,.07);
+}
+.searchBox:focus-within {
+  border-color: #4285f4;
+  box-shadow: 0 5px 24px rgba(66,133,244,.13);
+}
+.searchBox input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #202124;
+  font-size: 15px;
+}
+.searchBox button {
+  border: 0;
+  background: transparent;
+  color: #4285f4;
+  cursor: pointer;
+}
+.sectionHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 10px 0 20px;
+}
+.sectionHeading h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.sectionHeading span {
+  color: #8a94a5;
+  font-size: 13px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 17px;
+}
+.cardLink {
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+}
+.appCard {
+  min-height: 166px;
+  height: 100%;
+  padding: 22px 10px 17px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: white;
+  border: 1px solid #edf0f5;
+  border-radius: 18px;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.cardLink:hover .appCard {
+  transform: translateY(-4px);
+  border-color: #d6e4ff;
+  box-shadow: 0 12px 28px rgba(40,70,120,.09);
+}
+.iconBox {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 17px;
+  margin-bottom: 13px;
+}
+.icon0 { color: #4285f4; background: #eaf2ff; }
+.icon1 { color: #0f9d78; background: #e6f7f1; }
+.icon2 { color: #e65353; background: #fff0ef; }
+.icon3 { color: #8b5cf6; background: #f1ebff; }
+.icon4 { color: #e37400; background: #fff3e3; }
+.icon5 { color: #1685c7; background: #e7f5ff; }
+.icon6 { color: #18865c; background: #e7f7ed; }
+.icon7 { color: #bd4a9b; background: #fceafa; }
+.appName {
+  font-size: 14px;
+  font-weight: 700;
+}
+.description {
+  color: #8992a1;
+  font-size: 11px;
+  margin-top: 6px;
+}
+.comingLabel {
+  margin-top: 9px;
+  color: #9a6b15;
+  background: #fff6df;
+  padding: 4px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.coming {
+  opacity: .82;
+}
+.empty {
+  text-align: center;
+  padding: 35px;
+  color: #7b8493;
+}
+.footer {
+  text-align: center;
+  color: #9aa2af;
+  font-size: 12px;
+  padding: 55px 10px 30px;
+}
+.footer span {
+  color: #4285f4;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+@media (max-width: 700px) {
+  .header { height: 62px; padding: 0 5%; }
+  .hero { padding: 55px 4px 38px; }
+  .hero h1 { letter-spacing: -1.5px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .appCard { min-height: 150px; padding-top: 19px; }
+  .sectionHeading h2 { font-size: 16px; }
+}
