@@ -3,13 +3,13 @@ import * as cheerio from "cheerio";
 
 export const dynamic = "force-dynamic";
 
-async function webSearch(q: string) {
+async function duckSearch(q: string) {
   const url = "https://lite.duckduckgo.com/lite/?q=" + encodeURIComponent(q);
 
   const response = await fetch(url, {
     headers: {
       "User-Agent": "Mozilla/5.0",
-      "Accept": "text/html",
+      Accept: "text/html",
     },
     cache: "no-store",
     signal: AbortSignal.timeout(20000),
@@ -20,90 +20,52 @@ async function webSearch(q: string) {
   const html = await response.text();
   const $ = cheerio.load(html);
 
-  return $("a.result-link").map((_, el) => {
-    const link = $(el);
-    const title = link.text().trim();
-    let resultUrl = link.attr("href") || "";
+  return $("a.result-link")
+    .map((_, el) => {
+      const link = $(el);
+      let resultUrl = link.attr("href") || "";
 
-    try {
-      const parsed = new URL(resultUrl, "https://lite.duckduckgo.com");
-      resultUrl = parsed.searchParams.get("uddg") || resultUrl;
-    } catch {}
+      try {
+        const parsed = new URL(resultUrl, "https://lite.duckduckgo.com");
+        resultUrl = parsed.searchParams.get("uddg") || resultUrl;
+        resultUrl = decodeURIComponent(resultUrl);
+      } catch {}
 
-    const description = link.closest("tr").next("tr")
-      .find(".result-snippet").text().trim();
+      const description = link
+        .closest("tr")
+        .next("tr")
+        .find(".result-snippet")
+        .text()
+        .trim();
 
-    return {
-      title,
-      description,
-      url: resultUrl,
-      source: "DuckDuckGo",
-    };
-  }).get()
-    .filter((item) =>
-      item.title && item.url &&
-      !item.url.includes("wikipedia.org")
+      return {
+        title: link.text().trim(),
+        description,
+        url: resultUrl,
+        source: "DuckDuckGo",
+      };
+    })
+    .get()
+    .filter((item) => {
+      try {
+        const host = new URL(item.url).hostname;
+        return (
+          item.title &&
+          ["http:", "https:"].includes(new URL(item.url).protocol) &&
+          !host.includes("wikipedia.org")
+        );
+      } catch {
+        return false;
+      }
+    })
+    .filter((item, index, all) =>
+      all.findIndex((other) => other.url === item.url) === index
     )
     .slice(0, 20);
 }
 
-async function wikipediaSearch(q: string, lang: string) {
-  const wikiLang = lang === "bn" ? "bn" : "en";
-  const url = new URL(`https://${wikiLang}.wikipedia.org/w/api.php`);
-
-  url.searchParams.set("action", "query");
-  url.searchParams.set("list", "search");
-  url.searchParams.set("srsearch", q);
-  url.searchParams.set("format", "json");
-  url.searchParams.set("srlimit", "20");
-
-  const response = await fetch(url, {
-    headers: {
-      "User-Agent": "GLOBORA/1.0 (search engine)",
-    },
-    cache: "no-store",
-    signal: AbortSignal.timeout(15000),
-  });
-
-  if (!response.ok) throw new Error("Wikipedia unavailable");
-
-  const data = await response.json();
-
-  return (data.query?.search || []).map((item: any) => ({
-    title: item.title || "",
-    description: (item.snippet || "").replace(/<[^>]*>/g, ""),
-    url: `https://${wikiLang}.wikipedia.org/wiki/${encodeURIComponent(item.title.replace(/ /g, "_"))}`,
-    source: "Wikipedia",
-  })).filter((item: any) => item.title && item.url);
-}
-
-async function combinedWebSearch(q: string, lang: string) {
-  const [duckResult, wikiResult] = await Promise.allSettled([
-    webSearch(q),
-    wikipediaSearch(q, lang),
-  ]);
-
-  const duckResults =
-    duckResult.status === "fulfilled" ? duckResult.value : [];
-
-  const wikiResults =
-    wikiResult.status === "fulfilled" ? wikiResult.value : [];
-
-  if (
-    duckResult.status === "rejected" &&
-    wikiResult.status === "rejected"
-  ) {
-    throw new Error("Both web search sources are unavailable");
-  }
-
-  const seen = new Set<string>();
-
-  return [...duckResults, ...wikiResults].filter((item) => {
-    const key = item.url.replace(/\/$/, "").toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+async function webSearch(q: string) {
+  return duckSearch(q);
 }
 
 async function imageSearch(q: string) {
@@ -120,7 +82,7 @@ async function imageSearch(q: string) {
   url.searchParams.set("format", "json");
 
   const response = await fetch(url, {
-    headers: { "User-Agent": "GLOBORA/1.0 (search engine)" },
+    headers: { "User-Agent": "GLOBORA/1.0" },
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
   });
@@ -129,86 +91,105 @@ async function imageSearch(q: string) {
 
   const data = await response.json();
 
-  return Object.values(data.query?.pages || {}).map((page: any) => ({
-    title: page.title?.replace("File:", "") || "Image",
-    url: page.imageinfo?.[0]?.thumburl || page.imageinfo?.[0]?.url || "",
-    thumbnail: page.imageinfo?.[0]?.thumburl || "",
-    source: "Wikimedia Commons",
-    sourceUrl: page.imageinfo?.[0]?.descriptionurl || "",
-  })).filter((item: any) => item.url);
+  return Object.values(data.query?.pages || {}).map((page: any) => {
+    const info = page.imageinfo?.[0];
+
+    return {
+      title: page.title?.replace("File:", "") || "Image",
+      url: info?.descriptionurl || info?.url || "",
+      image: info?.thumburl || info?.url || "",
+      thumbnail: info?.thumburl || info?.url || "",
+      source: "Wikimedia Commons",
+    };
+  }).filter((item: any) => item.image);
 }
 
 async function newsSearch(q: string) {
-  const url = new URL("https://api.gdeltproject.org/api/v2/doc/doc");
-
-  url.searchParams.set("query", q);
-  url.searchParams.set("mode", "ArtList");
-  url.searchParams.set("format", "json");
-  url.searchParams.set("maxrecords", "20");
-  url.searchParams.set("sort", "HybridRel");
+  const url = new URL("https://news.google.com/rss/search");
+  url.searchParams.set("q", q);
+  url.searchParams.set("hl", "bn");
+  url.searchParams.set("gl", "BD");
+  url.searchParams.set("ceid", "BD:bn");
 
   const response = await fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0",
+      "Accept": "application/rss+xml, application/xml, text/xml",
+    },
     cache: "no-store",
     signal: AbortSignal.timeout(20000),
   });
 
-  if (!response.ok) throw new Error("News search unavailable");
+  if (!response.ok) throw new Error("Google News RSS unavailable");
 
-  const data = await response.json();
+  const xml = await response.text();
+  const $ = cheerio.load(xml, { xmlMode: true });
 
-  return (data.articles || []).map((item: any) => ({
-    title: item.title || "",
-    description: item.seendate || "",
-    url: item.url || "",
-    source: item.domain || "",
-    thumbnail: item.socialimage || "",
-    age: item.seendate || "",
-  })).filter((item: any) => item.title && item.url);
+  return $("item").map((_, element) => {
+    const item = $(element);
+    const title = item.find("title").first().text().trim();
+    const link = item.find("link").first().text().trim();
+    const description = item.find("description").first().text().trim();
+    const date = item.find("pubDate").first().text().trim();
+    const source = item.find("source").first().text().trim();
+
+    return {
+      title,
+      description: description.replace(/<[^>]*>/g, "").slice(0, 400),
+      date,
+      url: link,
+      source: source || "Google News",
+      image: "",
+    };
+  }).get().filter((item: any) => item.title && item.url).slice(0, 20);
+}
+function youtubeIdFromUrl(value: string) {
+  try {
+    const url = new URL(value);
+
+    if (url.hostname.includes("youtu.be")) {
+      return url.pathname.split("/").filter(Boolean)[0] || "";
+    }
+
+    return (
+      url.searchParams.get("v") ||
+      url.pathname.match(/\/(?:shorts|embed)\/([^/?]+)/)?.[1] ||
+      ""
+    );
+  } catch {
+    return "";
+  }
 }
 
-async function videoSearch(q: string, lang: string) {
-  const apiKey = process.env.YOUTUBE_API_KEY;
-  if (!apiKey) throw new Error("YOUTUBE_API_KEY_MISSING");
+async function videoSearch(q: string) {
+  const results = await duckSearch(`${q} site:youtube.com/watch`);
+  const videos = [];
+  const seen = new Set<string>();
 
-  const url = new URL("https://www.googleapis.com/youtube/v3/search");
+  for (const item of results) {
+    const videoId = youtubeIdFromUrl(item.url);
 
-  url.searchParams.set("part", "snippet");
-  url.searchParams.set("type", "video");
-  url.searchParams.set("maxResults", "20");
-  url.searchParams.set("q", q);
-  url.searchParams.set("key", apiKey);
+    if (!videoId || seen.has(videoId)) continue;
+    seen.add(videoId);
 
-  if (lang === "bn") {
-    url.searchParams.set("relevanceLanguage", "bn");
+    videos.push({
+      title: item.title,
+      description: item.description,
+      url: `https://www.youtube.com/watch?v=${videoId}`,
+      videoId,
+      image: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      source: "YouTube",
+    });
   }
 
-  const response = await fetch(url, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(15000),
-  });
-
-  if (!response.ok) throw new Error("YouTube search unavailable");
-
-  const data = await response.json();
-
-  return (data.items || []).map((item: any) => ({
-    title: item.snippet?.title || "Video",
-    description: item.snippet?.description || "",
-    url: `https://www.youtube.com/watch?v=${item.id.videoId}`,
-    thumbnail:
-      item.snippet?.thumbnails?.high?.url ||
-      item.snippet?.thumbnails?.medium?.url || "",
-    videoId: item.id?.videoId,
-    source: "YouTube",
-    channel: item.snippet?.channelTitle || "",
-  })).filter((item: any) => item.videoId);
+  return videos.slice(0, 20);
 }
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const q = params.get("q")?.trim();
   const type = params.get("type") || "web";
-  const lang = params.get("lang") || "en";
 
   if (!q) {
     return NextResponse.json(
@@ -229,13 +210,13 @@ export async function GET(request: NextRequest) {
 
     switch (type) {
       case "web":
-        results = await combinedWebSearch(q, lang);
+        results = await webSearch(q);
         break;
       case "images":
         results = await imageSearch(q);
         break;
       case "videos":
-        results = await videoSearch(q, lang);
+        results = await videoSearch(q);
         break;
       case "news":
         results = await newsSearch(q);
@@ -253,15 +234,11 @@ export async function GET(request: NextRequest) {
       results,
       count: results.length,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("GLOBORA Search Error:", error);
 
     return NextResponse.json(
-      {
-        error: error.message === "YOUTUBE_API_KEY_MISSING"
-          ? "YouTube API key is not configured"
-          : "Search service temporarily unavailable",
-      },
+      { error: "Search service temporarily unavailable" },
       { status: 502 }
     );
   }
