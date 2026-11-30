@@ -39,7 +39,13 @@ async function webSearch(q: string) {
       url: resultUrl,
       source: "DuckDuckGo",
     };
-  }).get().filter((item) => item.title && item.url).slice(0, 20);
+  }).get()
+    .filter((item) =>
+      item.title &&
+      item.url &&
+      !item.url.includes("wikipedia.org")
+    )
+    .slice(0, 20);
 }
 
 async function imageSearch(q: string) {
