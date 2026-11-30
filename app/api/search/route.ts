@@ -41,11 +41,69 @@ async function webSearch(q: string) {
     };
   }).get()
     .filter((item) =>
-      item.title &&
-      item.url &&
+      item.title && item.url &&
       !item.url.includes("wikipedia.org")
     )
     .slice(0, 20);
+}
+
+async function wikipediaSearch(q: string, lang: string) {
+  const wikiLang = lang === "bn" ? "bn" : "en";
+  const url = new URL(`https://${wikiLang}.wikipedia.org/w/api.php`);
+
+  url.searchParams.set("action", "query");
+  url.searchParams.set("list", "search");
+  url.searchParams.set("srsearch", q);
+  url.searchParams.set("format", "json");
+  url.searchParams.set("srlimit", "20");
+
+  const response = await fetch(url, {
+    headers: {
+      "User-Agent": "GLOBORA/1.0 (search engine)",
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+
+  if (!response.ok) throw new Error("Wikipedia unavailable");
+
+  const data = await response.json();
+
+  return (data.query?.search || []).map((item: any) => ({
+    title: item.title || "",
+    description: (item.snippet || "").replace(/<[^>]*>/g, ""),
+    url: `https://${wikiLang}.wikipedia.org/wiki/${encodeURIComponent(item.title.replace(/ /g, "_"))}`,
+    source: "Wikipedia",
+  })).filter((item: any) => item.title && item.url);
+}
+
+async function combinedWebSearch(q: string, lang: string) {
+  const [duckResult, wikiResult] = await Promise.allSettled([
+    webSearch(q),
+    wikipediaSearch(q, lang),
+  ]);
+
+  const duckResults =
+    duckResult.status === "fulfilled" ? duckResult.value : [];
+
+  const wikiResults =
+    wikiResult.status === "fulfilled" ? wikiResult.value : [];
+
+  if (
+    duckResult.status === "rejected" &&
+    wikiResult.status === "rejected"
+  ) {
+    throw new Error("Both web search sources are unavailable");
+  }
+
+  const seen = new Set<string>();
+
+  return [...duckResults, ...wikiResults].filter((item) => {
+    const key = item.url.replace(/\/$/, "").toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 async function imageSearch(q: string) {
@@ -171,7 +229,7 @@ export async function GET(request: NextRequest) {
 
     switch (type) {
       case "web":
-        results = await webSearch(q);
+        results = await combinedWebSearch(q, lang);
         break;
       case "images":
         results = await imageSearch(q);
