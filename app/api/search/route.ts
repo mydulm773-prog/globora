@@ -71,42 +71,6 @@ async function webSearch(q: string) {
   return duckSearch(q);
 }
 
-async function imageSearch(q: string) {
-  const url = new URL("https://commons.wikimedia.org/w/api.php");
-
-  url.searchParams.set("action", "query");
-  url.searchParams.set("generator", "search");
-  url.searchParams.set("gsrsearch", q);
-  url.searchParams.set("gsrnamespace", "6");
-  url.searchParams.set("gsrlimit", "20");
-  url.searchParams.set("prop", "imageinfo");
-  url.searchParams.set("iiprop", "url");
-  url.searchParams.set("iiurlwidth", "600");
-  url.searchParams.set("format", "json");
-
-  const response = await fetch(url, {
-    headers: { "User-Agent": "GLOBORA/1.0" },
-    cache: "no-store",
-    signal: AbortSignal.timeout(15000),
-  });
-
-  if (!response.ok) throw new Error("Image search unavailable");
-
-  const data = await response.json();
-
-  return Object.values(data.query?.pages || {}).map((page: any) => {
-    const info = page.imageinfo?.[0];
-
-    return {
-      title: page.title?.replace("File:", "") || "Image",
-      url: info?.descriptionurl || info?.url || "",
-      image: info?.thumburl || info?.url || "",
-      thumbnail: info?.thumburl || info?.url || "",
-      source: "Wikimedia Commons",
-    };
-  }).filter((item: any) => item.image);
-}
-
 async function newsSearch(q: string) {
   const url = new URL("https://news.google.com/rss/search");
   url.searchParams.set("q", q);
@@ -214,9 +178,6 @@ export async function GET(request: NextRequest) {
     switch (type) {
       case "web":
         results = await webSearch(q);
-        break;
-      case "images":
-        results = await imageSearch(q);
         break;
       case "videos":
         results = await videoSearch(q);

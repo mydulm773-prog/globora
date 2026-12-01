@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   Search,
   Globe,
-  Image as ImageIcon,
   PlayCircle,
   Newspaper,
   X,
@@ -15,7 +14,6 @@ import {
 
 const tabs = [
   { id: "web", label: "Web", icon: Globe },
-  { id: "images", label: "Images", icon: ImageIcon },
   { id: "videos", label: "Videos", icon: PlayCircle },
   { id: "news", label: "News", icon: Newspaper },
 ];
@@ -201,7 +199,6 @@ export default function Home() {
           <div className="flex gap-5">
             <span>Global Search</span>
             <span>Web</span>
-            <span>Images</span>
             <span>Videos</span>
           </div>
 
