@@ -15,7 +15,10 @@ async function duckSearch(q: string) {
     signal: AbortSignal.timeout(20000),
   });
 
-  if (!response.ok) throw new Error("DuckDuckGo unavailable");
+  if (!response.ok) {
+    console.error("DuckDuckGo HTTP Error:", response.status, response.statusText);
+    throw new Error(`DuckDuckGo unavailable: HTTP ${response.status}`);
+  }
 
   const html = await response.text();
   const $ = cheerio.load(html);
