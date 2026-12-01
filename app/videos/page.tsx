@@ -8,6 +8,8 @@ type VideoResult = {
   link?: string;
   description?: string;
   thumbnail?: string;
+  embedUrl?: string;
+  fileUrl?: string;
 };
 
 function youtubeId(value: string) {
@@ -28,6 +30,7 @@ export default function VideosPage() {
   const [url, setUrl] = useState("");
   const [results, setResults] = useState<VideoResult[]>([]);
   const [selected, setSelected] = useState("");
+  const [selectedEmbed, setSelectedEmbed] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -55,8 +58,9 @@ export default function VideosPage() {
     }
   }
 
-  function playVideo(value: string) {
+  function playVideo(value: string, embed = "") {
     setSelected(value);
+    setSelectedEmbed(embed);
   }
 
   const id = youtubeId(selected);
@@ -140,7 +144,15 @@ export default function VideosPage() {
               background:"#000", borderRadius:12,
               overflow:"hidden"
             }}>
-              {isYouTube && id ? (
+              {selectedEmbed ? (
+                <iframe
+                  src={selectedEmbed}
+                  title="GLOBORA PeerTube Video Player"
+                  allow="autoplay; fullscreen; picture-in-picture"
+                  allowFullScreen
+                  style={{width:"100%",height:"100%",border:0}}
+                />
+              ) : isYouTube && id ? (
                 <iframe
                   src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`}
                   title="GLOBORA Video Player"
@@ -177,7 +189,10 @@ export default function VideosPage() {
             return (
               <button
                 key={index}
-                onClick={() => playVideo(videoUrl)}
+                onClick={() => playVideo(
+                  video.fileUrl || videoUrl,
+                  video.fileUrl ? "" : (video.embedUrl || "")
+                )}
                 style={{
                   textAlign:"left", padding:16,
                   borderRadius:12, border:"1px solid #334155",

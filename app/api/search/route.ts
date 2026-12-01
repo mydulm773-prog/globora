@@ -185,29 +185,123 @@ function youtubeIdFromUrl(value: string) {
   }
 }
 
-async function videoSearch(q: string) {
-  const results = await duckSearch(`${q} site:youtube.com/watch`);
-  const videos = [];
-  const seen = new Set<string>();
+type PeerTubeVideoFile = {
+  fileUrl?: string;
+  resolution?: {
+    id?: number | string;
+  };
+};
 
-  for (const item of results) {
-    const videoId = youtubeIdFromUrl(item.url);
+type PeerTubeVideoDetails = {
+  files?: PeerTubeVideoFile[];
+};
 
-    if (!videoId || seen.has(videoId)) continue;
-    seen.add(videoId);
+type SepiaVideo = {
+  name?: string;
+  url?: string;
+  description?: string;
+  embedUrl?: string;
+  thumbnailUrl?: string;
+};
 
-    videos.push({
-      title: item.title,
-      description: item.description,
-      url: `https://www.youtube.com/watch?v=${videoId}`,
-      videoId,
-      image: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-      thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-      source: "YouTube",
+type SepiaSearchResponse = {
+  data?: SepiaVideo[];
+};
+
+async function getPeerTubeFileUrl(watchUrl: string): Promise<string> {
+  try {
+    const watch = new URL(watchUrl);
+
+    if (
+      watch.protocol !== "https:" ||
+      !watch.pathname.startsWith("/videos/watch/")
+    ) {
+      return "";
+    }
+
+    const videoId = watch.pathname.split("/").filter(Boolean).pop();
+    if (!videoId) return "";
+
+    const apiUrl = new URL(
+      `/api/v1/videos/${encodeURIComponent(videoId)}`,
+      watch.origin
+    );
+
+    const response = await fetch(apiUrl, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(12000),
     });
+
+    if (!response.ok) return "";
+
+    const data = await response.json() as PeerTubeVideoDetails;
+    const files = Array.isArray(data.files) ? data.files : [];
+
+    const playableFiles = files
+      .filter((file) => {
+        const resolution = Number(file.resolution?.id ?? 0);
+        return file.fileUrl && resolution > 0;
+      })
+      .sort((a, b) =>
+        Number(b.resolution?.id ?? 0) - Number(a.resolution?.id ?? 0)
+      );
+
+    const selectedFile = playableFiles[0];
+  if (!selectedFile?.fileUrl) return "";
+
+  const fileUrl = new URL(selectedFile.fileUrl, watch.origin);
+
+    if (
+      fileUrl.protocol !== "https:" ||
+      fileUrl.origin !== watch.origin
+    ) {
+      return "";
+    }
+
+    return fileUrl.toString();
+  } catch {
+    return "";
+  }
+}
+
+async function videoSearch(q: string) {
+  const url = new URL("https://sepiasearch.org/api/v1/search/videos");
+  url.searchParams.set("search", q);
+  url.searchParams.set("count", "20");
+
+  const response = await fetch(url, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(20000),
+  });
+
+  if (!response.ok) {
+    throw new Error(`SepiaSearch unavailable: HTTP ${response.status}`);
   }
 
-  return videos.slice(0, 20);
+  const data = await response.json() as SepiaSearchResponse;
+  const videos = Array.isArray(data.data) ? data.data : [];
+
+  return Promise.all(
+    videos.map(async (item, index) => {
+      const watchUrl = item.url || "";
+      const fileUrl = index < 12
+        ? await getPeerTubeFileUrl(watchUrl)
+        : "";
+
+      return {
+        title: item.name || "Untitled video",
+        description: item.description || "",
+        url: watchUrl,
+        fileUrl,
+        embedUrl: item.embedUrl || "",
+        thumbnail: item.thumbnailUrl || "",
+        image: item.thumbnailUrl || "",
+        source: "PeerTube",
+      };
+    })
+  ).then((results) => results.filter((item) => item.url));
 }
 
 export async function GET(request: NextRequest) {
