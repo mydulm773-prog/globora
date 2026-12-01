@@ -5,7 +5,7 @@ import { useState } from "react";
 import {
   Search, Mail, Map, HardDrive, Images, Languages,
   CalendarDays, Video, Newspaper, Users, MessageCircle,
-  Play, Bell, UserRound, Compass, Cloud
+  Play, Bell, UserRound, Compass, Cloud, X, Grid3X3
 } from "lucide-react";
 import styles from "./apps.module.css";
 
@@ -31,8 +31,9 @@ const apps = [
 
 export default function AppsPage() {
   const [query, setQuery] = useState("");
+
   const filteredApps = apps.filter((app) =>
-    app.name.toLowerCase().includes(query.toLowerCase())
+    `${app.name} ${app.desc}`.toLowerCase().includes(query.toLowerCase())
   );
 
   return (
@@ -42,35 +43,55 @@ export default function AppsPage() {
           <span className={styles.logoMark}>G</span>
           <span>GLOBORA</span>
         </Link>
-        <Link href="/" className={styles.homeLink}>Home</Link>
+
+        <div className={styles.headerRight}>
+          <Link href="/" className={styles.homeLink}>Home</Link>
+          <span className={styles.gridButton} aria-label="Apps">
+            <Grid3X3 size={21} />
+          </span>
+        </div>
       </header>
 
       <section className={styles.content}>
         <div className={styles.hero}>
-          <div className={styles.eyebrow}>YOUR DIGITAL WORLD</div>
-          <h1>All your apps.<br /><span>One universe.</span></h1>
+          <div className={styles.heroLogo}>
+            <span className={styles.blue}>G</span>
+            <span className={styles.red}>L</span>
+            <span className={styles.yellow}>O</span>
+            <span className={styles.blue}>B</span>
+            <span className={styles.green}>O</span>
+            <span className={styles.red}>R</span>
+            <span className={styles.blue}>A</span>
+          </div>
+
+          <h1>Global Apps</h1>
           <p>Everything you need, all in one place.</p>
 
           <div className={styles.searchBox}>
-            <Search size={20} />
+            <Search size={21} />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Find your favorite app..."
-              aria-label="Find an app"
+              placeholder="Search your apps..."
+              aria-label="Search apps"
             />
-            {query && <button onClick={() => setQuery("")}>Clear</button>}
+            {query && (
+              <button onClick={() => setQuery("")} aria-label="Clear search">
+                <X size={18} />
+              </button>
+            )}
           </div>
         </div>
 
         <div className={styles.sectionHeading}>
-          <h2>Explore GLOBORA Apps</h2>
+          <h2>Explore apps</h2>
           <span>{filteredApps.length} apps</span>
         </div>
 
         <div className={styles.grid}>
           {filteredApps.map((app, index) => {
             const Icon = app.icon;
+
             const card = (
               <div className={`${styles.appCard} ${!app.active ? styles.coming : ""}`}>
                 <div className={`${styles.iconBox} ${styles["icon" + (index % 8)]}`}>
@@ -78,7 +99,9 @@ export default function AppsPage() {
                 </div>
                 <div className={styles.appName}>{app.name}</div>
                 <div className={styles.description}>{app.desc}</div>
-                {!app.active && <span className={styles.comingLabel}>Coming soon</span>}
+                {!app.active && (
+                  <span className={styles.comingLabel}>Coming soon</span>
+                )}
               </div>
             );
 
@@ -87,7 +110,9 @@ export default function AppsPage() {
                 {card}
               </Link>
             ) : (
-              <div className={styles.cardLink} key={app.name}>{card}</div>
+              <div className={styles.cardLink} key={app.name}>
+                {card}
+              </div>
             );
           })}
         </div>
@@ -97,7 +122,7 @@ export default function AppsPage() {
         )}
 
         <footer className={styles.footer}>
-          <span>GLOBORA</span> — Connect Beyond Borders
+          <span>GLOBORA</span> — Your World, Connected
         </footer>
       </section>
     </main>

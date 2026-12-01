@@ -108,7 +108,7 @@ async function newsSearch(q: string) {
       source: source || "Google News",
       image: "",
     };
-  }).get().filter((item: any) => item.title && item.url).slice(0, 20);
+  }).get().filter((item) => item.title && item.url).slice(0, 20);
 }
 function youtubeIdFromUrl(value: string) {
   try {

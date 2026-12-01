@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 type SearchType = "web" | "videos" | "news";
 
@@ -133,7 +134,7 @@ export default function SearchPage() {
   return (
     <main className="globora-search-page">
       <header className="gs-header">
-        <a className="gs-logo" href="/">GLOBORA</a>
+        <Link className="gs-logo" href="/">GLOBORA</Link>
         <button
           className="gs-language"
           onClick={() => setLang(lang === "en" ? "bn" : "en")}
