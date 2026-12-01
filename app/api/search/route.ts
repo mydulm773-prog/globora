@@ -68,7 +68,64 @@ async function duckSearch(q: string) {
 }
 
 async function webSearch(q: string) {
-  return duckSearch(q);
+  const url = new URL("https://puri.li/api/search");
+  url.searchParams.set("q", q);
+  url.searchParams.set("page", "1");
+
+  const response = await fetch(url, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(20000),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Purili unavailable: HTTP ${response.status}`);
+  }
+
+  const data = await response.json() as {
+    results?: Array<{
+      title?: string;
+      description?: string;
+      url?: string;
+    }>;
+  };
+
+  if (!Array.isArray(data.results)) {
+    throw new Error("Purili returned an invalid response");
+  }
+
+  const seen = new Set<string>();
+
+  return data.results
+    .map((item) => {
+      const title = item.title?.trim() || "";
+      const description = item.description?.trim() || "";
+      const resultUrl = item.url?.trim() || "";
+
+      return { title, description, url: resultUrl, source: "Purili" };
+    })
+    .filter((item) => {
+      if (!item.title || !item.url) return false;
+
+      try {
+        const parsed = new URL(item.url);
+        const host = parsed.hostname.toLowerCase();
+
+        return (
+          ["http:", "https:"].includes(parsed.protocol) &&
+          host !== "wikipedia.org" &&
+          !host.endsWith(".wikipedia.org")
+        );
+      } catch {
+        return false;
+      }
+    })
+    .filter((item) => {
+      if (seen.has(item.url)) return false;
+      seen.add(item.url);
+      return true;
+    })
+    .slice(0, 20);
 }
 
 async function newsSearch(q: string) {
