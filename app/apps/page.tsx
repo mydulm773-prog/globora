@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  Search, Mail, Map, HardDrive, Images, Languages,
+  Search, Globe, Mail, Map, HardDrive, Images, Languages,
   CalendarDays, Video, Newspaper, Users, MessageCircle,
   Play, Bell, UserRound, Compass, Cloud, X, Grid3X3
 } from "lucide-react";
 import styles from "./apps.module.css";
 
 const apps = [
+  { name: "Browser", desc: "Browse the web inside GLOBORA", icon: Globe, href: "/browser", active: true },
   { name: "Search", desc: "Search the web", icon: Search, href: "/", active: true },
   { name: "Feed", desc: "Connect with people", icon: Users, href: "/feed", active: true },
   { name: "Videos", desc: "Discover videos", icon: Play, href: "/videos", active: true },
