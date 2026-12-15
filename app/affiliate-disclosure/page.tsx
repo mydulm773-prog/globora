@@ -18,10 +18,10 @@ export default function AffiliateDisclosurePage() {
         <h2 className="mt-8 text-xl font-semibold">Does it cost you more?</h2>
         <p className="mt-2 leading-7 text-slate-600">A partner sets its own prices and terms. An affiliate commission should not add a separate fee to your purchase, but prices, delivery charges, eligibility and return rules are controlled by the partner.</p>
         <h2 className="mt-8 text-xl font-semibold">Independent decisions</h2>
-        <p className="mt-2 leading-7 text-slate-600">You are free to compare alternatives and buy directly from a seller. GLOBORA does not guarantee product quality, availability, delivery, refunds or partner service. Check the seller's current terms before purchasing.</p>
+        <p className="mt-2 leading-7 text-slate-600">You are free to compare alternatives and buy directly from a seller. GLOBORA does not guarantee product quality, availability, delivery, refunds or partner service. Check the seller&apos;s current terms before purchasing.</p>
         <h2 className="mt-8 text-xl font-semibold">Questions or corrections</h2>
         <p className="mt-2 leading-7 text-slate-600">For a question about a specific link, use the GLOBORA contact channel displayed on the live service. Do not send payment details or passwords in a message.</p>
-        <p className="mt-10 text-xs text-slate-500">This page explains GLOBORA's intended disclosure practice. It is not legal or financial advice.</p>
+        <p className="mt-10 text-xs text-slate-500">This page explains GLOBORA&apos;s intended disclosure practice. It is not legal or financial advice.</p>
         <div className="mt-8 border-t pt-5 text-sm"><Link href="/advertise" className="text-blue-700 hover:underline">Advertising information</Link><span className="mx-3 text-slate-300">·</span><Link href="/monetize" className="text-blue-700 hover:underline">Earn with GLOBORA</Link></div>
       </article>
     </main>
