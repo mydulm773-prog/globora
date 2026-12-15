@@ -63,12 +63,8 @@ export default function MonetizePage() {
   async function requestPremium() {
     if (!userId) { setNotice("Premium অনুরোধের আগে GLOBORA-তে লগইন করুন।"); return; }
     setBusy("premium"); setNotice("");
-    const { error } = await supabase.from("globora_premium_orders").insert({
-      user_id: userId,
-      plan_code: plan,
-      amount: plan === "monthly" ? 199 : 1990,
-      currency: "BDT",
-      status: "pending"
+    const { error } = await supabase.rpc("create_globora_premium_order", {
+      p_plan_code: plan
     });
     setBusy("");
     setNotice(error ? "Premium অনুরোধ জমা হয়নি। আবার চেষ্টা করুন।" : "Premium অনুরোধ জমা হয়েছে। পেমেন্ট চালু হওয়ার আগে কোনো টাকা কাটা হবে না।");
@@ -139,11 +135,11 @@ export default function MonetizePage() {
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><Crown size={24}/></div>
             <h2 className="mt-5 text-xl font-bold">GLOBORA Premium</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">An optional membership planned to provide an ad-free experience and additional features.</p>
+            <p className="mt-2 text-sm leading-6 text-slate-600">An optional membership planned to provide an ad-free experience and additional features. Payment will only activate after a verified payment provider confirms the transaction.</p>
             <div className="mt-5 rounded-xl bg-slate-50 p-4">
               <div className="flex items-baseline justify-between"><span className="font-semibold">Monthly</span><strong className="text-xl">৳199</strong></div>
               <div className="mt-1 flex items-baseline justify-between"><span className="font-semibold">Yearly</span><strong className="text-xl">৳1,990</strong></div>
-              <p className="mt-2 text-xs text-slate-500">Proposed prices; payment is not enabled yet.</p>
+              <p className="mt-2 text-xs text-slate-500">Displayed plan prices. Secure payment is not enabled yet; requests remain pending and do not activate Premium.</p>
             </div>
             <div className="mt-5">
               <label className="block text-sm font-medium">Choose a plan<select value={plan} onChange={e=>setPlan(e.target.value as "monthly"|"yearly")} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="monthly">Monthly — ৳199</option><option value="yearly">Yearly — ৳1,990</option></select></label>
