@@ -53,6 +53,22 @@ type Story = {
   region: "Bangladesh" | "International";
 };
 
+function extractFeedImage(item: cheerio.Cheerio<any>): string {
+  const candidates = [
+    item.find("media\\:content").first().attr("url"),
+    item.find("media\\:thumbnail").first().attr("url"),
+    item.find("enclosure[type^='image/']").first().attr("url"),
+  ];
+  for (const candidate of candidates) {
+    if (candidate && /^https?:\/\//i.test(candidate)) return candidate;
+  }
+
+  const rawDescription = item.find("description").first().text();
+  const imageMatch = rawDescription.match(/<img[^>]+src=["']([^"']+)["']/i);
+  if (imageMatch?.[1] && /^https?:\/\//i.test(imageMatch[1])) return imageMatch[1];
+  return "";
+}
+
 async function fetchChannel(channel: Channel, topicQuery: string, category: string): Promise<Story[]> {
   const feedUrl = new URL("https://news.google.com/rss/search");
   feedUrl.searchParams.set("q", `site:${channel.domain} (${topicQuery}) when:7d`);
@@ -79,7 +95,7 @@ async function fetchChannel(channel: Channel, topicQuery: string, category: stri
     return {
       title, description, url, publishedAt,
       source: channel.name,
-      image: "",
+      image: extractFeedImage(item),
       category,
       region: channel.region,
     };
@@ -148,7 +164,7 @@ export async function GET(request: Request) {
 
   const results = await Promise.all(balanced.map(async (story) => ({
     ...story,
-    image: await getArticleImage(story.url),
+    image: story.image || await getArticleImage(story.url),
   })));
 
   return NextResponse.json({
