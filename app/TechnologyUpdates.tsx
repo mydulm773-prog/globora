@@ -38,7 +38,7 @@ export default function TechnologyUpdates() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`/api/technology-news?category=${selected}`, { cache: "no-store" });
+      const response = await fetch(`/api/technology-news?category=${selected}&refresh=${Date.now()}`, { cache: "no-store" });
       if (!response.ok) throw new Error("News feed unavailable");
       const data = await response.json();
       setStories(Array.isArray(data.results) ? data.results : []);
@@ -50,7 +50,7 @@ export default function TechnologyUpdates() {
     }
   }, []);
 
-  useEffect(() => { void load(category); }, [category, load]);
+  useEffect(() => {\n    void load(category);\n    const refreshHome = () => { void load(category); };\n    window.addEventListener("globora-home-refresh", refreshHome);\n    return () => window.removeEventListener("globora-home-refresh", refreshHome);\n  }, [category, load]);
 
   return (
     <section className="tech-updates" aria-labelledby="tech-updates-title">
