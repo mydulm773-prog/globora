@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import TechnologyUpdates from "./TechnologyUpdates";
+import { RevenueAd, type RevenueAdItem } from "./components/RevenueAd";
+import { supabase } from "../lib/supabase";
 import OriginalHomeVisuals from "./OriginalHomeVisuals";
 import {
   Search,
@@ -28,6 +30,14 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<SearchType>("web");
   const [language, setLanguage] = useState<"en" | "bn">("en");
+  const [ads, setAds] = useState<RevenueAdItem[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    supabase.rpc("get_globora_ads", { p_placement: "homepage", p_query: null })
+      .then(({ data }) => { if (alive && data) setAds(data as RevenueAdItem[]); });
+    return () => { alive = false; };
+  }, []);
 
   const bn = language === "bn";
 
@@ -215,6 +225,14 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {ads.length > 0 && (
+        <section className="mx-auto w-full max-w-5xl px-5 pb-8" aria-label="Sponsored results">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {ads.map((ad) => <RevenueAd key={ad.id} ad={ad} />)}
+          </div>
+        </section>
+      )}
 
       <OriginalHomeVisuals />
 
