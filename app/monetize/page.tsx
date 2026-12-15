@@ -75,10 +75,13 @@ export default function MonetizePage() {
   }
 
   async function openAffiliate(link: AffiliateLink) {
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
     try {
       await supabase.from("globora_affiliate_clicks").insert({ affiliate_link_id: link.id, user_id: userId });
     } finally {
-      window.open(link.destination_url, "_blank", "noopener,noreferrer");
+      if (tab) tab.location.href = link.destination_url;
+      else window.location.href = link.destination_url;
     }
   }
 
