@@ -252,6 +252,8 @@ export default function Home() {
             <span>News</span>
             <Link href="/monetize">Earn with GLOBORA</Link>
             <Link href="/advertise">Advertise with GLOBORA</Link>
+            <Link href="/advertising-standards">Advertising standards</Link>
+            <Link href="/affiliate-disclosure">Affiliate disclosure</Link>
           </div>
 
           <span>© 2026 GLOBORA</span>
