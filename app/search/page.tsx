@@ -178,6 +178,7 @@ export default function SearchPage() {
               onClick={() => {
                 setType(tab.id);
                 setResults([]);
+                setAds([]);
                 setError("");
                 setSearched(false);
               }}
