@@ -5,7 +5,7 @@ import Link from "next/link";
 import { RevenueAd, type RevenueAdItem } from "../components/RevenueAd";
 import { supabase } from "../../lib/supabase";
 
-type SearchType = "web" | "videos" | "news";
+type SearchType = "web" | "images" | "videos" | "news";
 
 type SearchResult = {
   title?: string;
@@ -35,10 +35,11 @@ export default function SearchPage() {
   const labels = {
     en: {
       title: "Discover the world",
-      subtitle: "Search the web, videos and news",
+      subtitle: "Search the web, images, videos and news",
       placeholder: "What are you looking for?",
       search: "Search",
       web: "Web",
+      images: "Images",
       videos: "Videos",
       news: "News",
       loading: "Searching...",
@@ -50,10 +51,11 @@ export default function SearchPage() {
     },
     bn: {
       title: "বিশ্বকে আবিষ্কার করুন",
-      subtitle: "ওয়েব, ভিডিও এবং সংবাদ খুঁজুন",
+      subtitle: "ওয়েব, ছবি, ভিডিও এবং সংবাদ খুঁজুন",
       placeholder: "আপনি কী খুঁজছেন?",
       search: "খুঁজুন",
       web: "ওয়েব",
+      images: "ছবি",
       videos: "ভিডিও",
       news: "সংবাদ",
       loading: "খোঁজা হচ্ছে...",
@@ -110,7 +112,7 @@ export default function SearchPage() {
     const requestedType = params.get("type");
 
     const validTypes: SearchType[] = [
-      "web", "videos", "news"
+      "web", "images", "videos", "news"
     ];
 
     const initialType: SearchType =
@@ -136,6 +138,7 @@ export default function SearchPage() {
 
   const tabs: { id: SearchType; label: string }[] = [
     { id: "web", label: t.web },
+    { id: "images", label: t.images },
     { id: "videos", label: t.videos },
     { id: "news", label: t.news },
   ];
@@ -205,9 +208,14 @@ export default function SearchPage() {
               {results.length} {t.results}
             </p>
 
-            <div className="gs-result-list">
+            <div className={type === "images" ? "grid grid-cols-2 gap-3 md:grid-cols-3" : "gs-result-list"}>
               {results.map((item, index) => (
-                <article className="gs-result-card" key={`${item.url}-${index}`}>
+                <article className={type === "images" ? "overflow-hidden rounded-xl border border-slate-200 bg-white" : "gs-result-card"} key={`${item.url}-${index}`}>
+                  {type === "images" && item.image && (
+                    <a href={item.url} target="_blank" rel="noopener noreferrer">
+                      <img className="aspect-square w-full object-cover" src={item.image} alt={item.title || ""} loading="lazy" />
+                    </a>
+                  )}
                   {type === "news" && item.image && (
                     <img
                       className="gs-news-image"
@@ -221,7 +229,8 @@ export default function SearchPage() {
                     <span className="gs-source">{item.source}</span>
                   )}
 
-                  <h2>{item.title || "Untitled result"}</h2>
+                  {type !== "images" && <h2>{item.title || "Untitled result"}</h2>}
+                  {type === "images" && <p className="p-2 text-sm">{item.title || "Image"}</p>}
 
                   {item.description && type === "web" && (
                     <p>{item.description}</p>
