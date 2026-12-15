@@ -52,9 +52,21 @@ export default function TechnologyUpdates() {
 
   useEffect(() => {
     void load(category);
+
     const refreshHome = () => { void load(category); };
+    const refreshOnFocus = () => {
+      if (document.visibilityState === "visible") void load(category);
+    };
+
     window.addEventListener("globora-home-refresh", refreshHome);
-    return () => window.removeEventListener("globora-home-refresh", refreshHome);
+    window.addEventListener("focus", refreshOnFocus);
+    document.addEventListener("visibilitychange", refreshOnFocus);
+
+    return () => {
+      window.removeEventListener("globora-home-refresh", refreshHome);
+      window.removeEventListener("focus", refreshOnFocus);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
+    };
   }, [category, load]);
 
   return (
