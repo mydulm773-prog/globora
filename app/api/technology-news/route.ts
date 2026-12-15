@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import * as cheerio from "cheerio";
+import type { Cheerio } from "cheerio";
+import type { AnyNode } from "domhandler";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -53,7 +55,7 @@ type Story = {
   region: "Bangladesh" | "International";
 };
 
-function extractFeedImage(item: cheerio.Cheerio<any>): string {
+function extractFeedImage(item: Cheerio<AnyNode>): string {
   const candidates = [
     item.find("media\\:content").first().attr("url"),
     item.find("media\\:thumbnail").first().attr("url"),
