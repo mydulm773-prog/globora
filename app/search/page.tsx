@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { RevenueAd, type RevenueAdItem } from "../components/RevenueAd";
+import { supabase } from "../../lib/supabase";
 
 type SearchType = "web" | "videos" | "news";
 
@@ -28,6 +30,7 @@ export default function SearchPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [searched, setSearched] = useState(false);
+  const [ads, setAds] = useState<RevenueAdItem[]>([]);
 
   const labels = {
     en: {
@@ -75,6 +78,12 @@ export default function SearchPage() {
     setSearched(true);
 
     try {
+      const { data: adData } = await supabase.rpc("get_globora_ads", {
+        p_placement: "search",
+        p_query: text,
+      });
+      setAds((adData || []) as RevenueAdItem[]);
+
       const response = await fetch(
         `/api/search?q=${encodeURIComponent(text)}&type=${searchType}&lang=${searchLang}`
       );
@@ -180,6 +189,11 @@ export default function SearchPage() {
       </section>
 
       <section className="gs-results">
+        {ads.length > 0 && (
+          <div className="mb-5 grid gap-3" aria-label="Sponsored results">
+            {ads.map((ad) => <RevenueAd key={ad.id} ad={ad} />)}
+          </div>
+        )}
         {!loading && !error && searched && results.length === 0 && (
           <p className="gs-message">{t.empty}</p>
         )}
