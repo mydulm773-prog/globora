@@ -51,6 +51,9 @@ create table if not exists public.search_images (
     setweight(to_tsvector('simple', coalesce(alt_text, '')), 'A') ||
     setweight(to_tsvector('simple', coalesce(caption, '')), 'B')
   ) stored,
+  check (image_url ~ '^https://'),
+  check (source_page_url ~ '^https://'),
+  check (mime_type in ('image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif')),
   check (width is null or width > 0),
   check (height is null or height > 0)
 );
@@ -156,7 +159,7 @@ language sql
 stable
 security invoker
 set search_path = public, pg_temp
-as $
+as $image_search$
   with query_terms as (
     select websearch_to_tsquery('simple', coalesce(p_query, '')) as query
   )
@@ -167,7 +170,7 @@ as $
   where i.search_vector @@ q.query
   order by ts_rank_cd(i.search_vector, q.query) desc, i.indexed_at desc
   limit greatest(1, least(coalesce(p_limit, 30), 60));
-$;
+$image_search$;
 
 revoke all on function public.search_globora_images(text, integer) from public;
 grant execute on function public.search_globora_images(text, integer) to anon, authenticated;
