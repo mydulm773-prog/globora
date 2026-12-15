@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import TechnologyUpdates from "./TechnologyUpdates";
+import OriginalHomeVisuals from "./OriginalHomeVisuals";
 import {
   Search,
   Globe,
@@ -214,6 +215,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <OriginalHomeVisuals />
 
       <TechnologyUpdates />
 
