@@ -12,7 +12,7 @@ This document is an implementation contract, not a claim that a crawler or index
 - The same route uses DuckDuckGo HTML results to discover YouTube videos.
 - News uses Google News RSS with Bangladesh/Bengali parameters.
 - There is no first-party crawler or persistent web-document index in the repository's current search implementation.
-- The UI currently exposes Web, Videos, and News tabs; Images is not yet wired into this page/API.
+- The Search UI now exposes Web, Images, Videos, and News. The Images tab calls a first-party image-index RPC, but the image index is empty until a reviewed ingestion worker is built and run.
 
 ## Target architecture
 
@@ -30,7 +30,8 @@ This document is an implementation contract, not a claim that a crawler or index
 
 - `search_crawl_seeds`: approved seed URLs, enabled flag, owner/review notes.
 - `search_url_frontier`: unique normalized URL, host, priority, status, retry schedule.
-- `search_documents`: canonical URL, title, description, language, extracted text, content hash, source host, fetch time, HTTP status, robots/noindex state.
+- `search_documents`: canonical URL, title, description, language, extracted text, content hash, source host, fetch time, approval and noindex state.
+- `search_images`: HTTPS image URL, source page, title/alt/caption, MIME type and dimensions, approval and noindex state.
 - `search_crawl_runs`: URL, start/end, outcome, response bytes, error category, parser version.
 - `search_removal_requests`: URL, request reason, review status, timestamps.
 
@@ -66,7 +67,7 @@ Public users must not be able to enqueue arbitrary URLs, edit crawl records, or 
 - Remove Purili/DuckDuckGo Web dependency only after the owned index has useful coverage and reliability.
 
 ### Phase 4 — other verticals
-- Build an image metadata/index workflow with source attribution and rights-aware thumbnails.
+- Populate the first-party image index through a reviewed ingestion workflow with source attribution, HTTPS-only raster image URLs, and rights-aware thumbnails. The UI/API wiring exists, but no images are indexed yet.
 - Keep Videos and News separate until their first-party datasets and ingestion rules are ready.
 - Google News RSS remains only for the News tab in the interim; it must not be represented as GLOBORA-owned news indexing.
 
@@ -82,7 +83,8 @@ Public users must not be able to enqueue arbitrary URLs, edit crawl records, or 
 
 ## Current status (PR #6 branch)
 
-- Added a reviewed-draft SQL migration for the first-party document index, private crawl seeds/frontier/run tables, GIN full-text index, RLS, and a read-only SECURITY INVOKER relevance-ranked search RPC.
+- Added a draft SQL migration for the first-party document and image indexes, private crawl seeds/frontier/run tables, GIN full-text indexes, RLS, and read-only SECURITY INVOKER search RPCs.
+- Updated the Search UI/API with an Images tab backed by the first-party image RPC; no image records exist until ingestion is implemented.
 - Updated the Web API to query the GLOBORA index first and retain Purili only as a temporary fallback while the index is empty or unavailable.
 - The migration has not been applied to Supabase; no documents are indexed yet.
 - No crawler, safe-fetch worker, scheduler, seed administration, or crawl monitoring is deployed.
