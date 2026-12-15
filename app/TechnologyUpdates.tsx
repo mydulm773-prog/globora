@@ -50,7 +50,12 @@ export default function TechnologyUpdates() {
     }
   }, []);
 
-  useEffect(() => {\n    void load(category);\n    const refreshHome = () => { void load(category); };\n    window.addEventListener("globora-home-refresh", refreshHome);\n    return () => window.removeEventListener("globora-home-refresh", refreshHome);\n  }, [category, load]);
+  useEffect(() => {
+    void load(category);
+    const refreshHome = () => { void load(category); };
+    window.addEventListener("globora-home-refresh", refreshHome);
+    return () => window.removeEventListener("globora-home-refresh", refreshHome);
+  }, [category, load]);
 
   return (
     <section className="tech-updates" aria-labelledby="tech-updates-title">
