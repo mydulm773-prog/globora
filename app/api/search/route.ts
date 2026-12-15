@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import * as cheerio from "cheerio";
 
 export const dynamic = "force-dynamic";
@@ -67,7 +68,7 @@ async function duckSearch(q: string) {
     .slice(0, 20);
 }
 
-async function webSearch(q: string) {
+async function puriliSearch(q: string) {
   const url = new URL("https://puri.li/api/search");
   url.searchParams.set("q", q);
   url.searchParams.set("page", "1");
@@ -126,6 +127,100 @@ async function webSearch(q: string) {
       return true;
     })
     .slice(0, 20);
+}
+
+
+async function firstPartyWebSearch(q: string) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !anonKey) {
+    throw new Error("GLOBORA search index is not configured");
+  }
+
+  const client = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data, error } = await client.rpc("search_globora_web", {
+    p_query: q,
+    p_limit: 20,
+  });
+
+  if (error) throw error;
+
+  return (data || []).map((item: {
+    title: string;
+    description: string | null;
+    canonical_url: string;
+    language: string;
+    source_host: string;
+    fetched_at: string;
+  }) => ({
+    title: item.title,
+    description: item.description || "",
+    url: item.canonical_url,
+    source: "GLOBORA Index",
+    language: item.language,
+    domain: item.source_host,
+    date: item.fetched_at,
+  }));
+}
+
+async function webSearch(q: string) {
+  try {
+    const indexed = await firstPartyWebSearch(q);
+    if (indexed.length > 0) return indexed;
+  } catch (error) {
+    // During rollout, preserve search availability while the first-party
+    // index is being provisioned and populated. Remove this fallback only
+    // after the owned index has adequate coverage and monitoring.
+    console.warn("GLOBORA first-party index unavailable; using temporary fallback:", error);
+  }
+
+  return puriliSearch(q);
+}
+
+
+async function imageSearch(q: string) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !anonKey) {
+    throw new Error("GLOBORA image index is not configured");
+  }
+
+  const client = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data, error } = await client.rpc("search_globora_images", {
+    p_query: q,
+    p_limit: 30,
+  });
+
+  if (error) throw error;
+
+  return (data || []).map((item: {
+    title: string;
+    alt_text: string;
+    caption: string;
+    image_url: string;
+    source_page_url: string;
+    source_host: string;
+    mime_type: string;
+    width: number | null;
+    height: number | null;
+  }) => ({
+    title: item.title || item.alt_text || item.caption || "Image",
+    description: item.caption || item.alt_text || "",
+    url: item.source_page_url,
+    image: item.image_url,
+    source: item.source_host,
+    mimeType: item.mime_type,
+    width: item.width,
+    height: item.height,
+  }));
 }
 
 async function newsSearch(q: string) {
@@ -235,6 +330,9 @@ export async function GET(request: NextRequest) {
     switch (type) {
       case "web":
         results = await webSearch(q);
+        break;
+      case "images":
+        results = await imageSearch(q);
         break;
       case "videos":
         results = await videoSearch(q);

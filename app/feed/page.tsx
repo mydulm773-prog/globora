@@ -145,20 +145,65 @@ export default function HomePage() {
     }
   }
 
-  function addPost() {
+  async function addPost() {
     if (!draft.trim() && !selectedVideo) return;
+
+    let uploadedVideoUrl: string | undefined;
+    if (selectedVideo) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.access_token) {
+          notify("Please sign in again before uploading.");
+          return;
+        }
+
+        const prepareResponse = await fetch("/api/videos/upload", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({
+            contentType: selectedVideo.type,
+            size: selectedVideo.size,
+          }),
+        });
+        const prepared = await prepareResponse.json();
+        if (!prepareResponse.ok) {
+          notify(prepared.error || "Could not prepare video upload.");
+          return;
+        }
+
+        const { error: uploadError } = await supabase.storage
+          .from("globora-videos")
+          .uploadToSignedUrl(prepared.path, prepared.token, selectedVideo, {
+            contentType: selectedVideo.type,
+            upsert: false,
+          });
+        if (uploadError) {
+          notify(uploadError.message || "Video upload failed.");
+          return;
+        }
+        uploadedVideoUrl = prepared.publicUrl;
+      } catch {
+        notify("Video upload failed. Please try again.");
+        return;
+      }
+    }
+
     const post: Post = {
       id: Date.now(), name: "Alex Morgan", handle: "@alexmorgan",
       avatar: "https://i.pravatar.cc/100?img=68", time: "Just now",
-      location: "Earth", text: draft.trim(), video: selectedVideo ? URL.createObjectURL(selectedVideo) : undefined, likes: 0, comments: 0, liked: false, commentList: []
+      location: "Earth", text: draft.trim(), video: uploadedVideoUrl, likes: 0, comments: 0, liked: false, commentList: []
     };
-    setPosts([post, ...posts]);
+    setPosts(current => [post, ...current]);
     setDraft("");
     setSelectedVideo(null);
+    if (videoPreview) URL.revokeObjectURL(videoPreview);
     setVideoPreview("");
     setShowComposer(false);
-    setActive(selectedVideo ? "Reels" : "Home");
-    notify("Your post has been published!");
+    setActive(uploadedVideoUrl ? "Reels" : "Home");
+    notify(uploadedVideoUrl ? "Video uploaded and added to this session's feed." : "Your post has been added.");
   }
 
   function toggleLike(id: number) {
