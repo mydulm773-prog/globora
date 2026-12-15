@@ -80,6 +80,10 @@ Public users must not be able to enqueue arbitrary URLs, edit crawl records, or 
 - Empty/low-coverage queries are labelled honestly; no fabricated results.
 - Crawl health, index size, freshness, and error rates are observable.
 
-## Current status
+## Current status (PR #6 branch)
 
-Architecture defined only. No crawler, index tables, scheduled worker, or first-party Web ranking has been deployed yet. Do not switch the live search endpoint to the owned index until Phases 1 and 2 are implemented and verified.
+- Added a reviewed-draft SQL migration for the first-party document index, private crawl seeds/frontier/run tables, GIN full-text index, RLS, and a read-only SECURITY INVOKER relevance-ranked search RPC.
+- Updated the Web API to query the GLOBORA index first and retain Purili only as a temporary fallback while the index is empty or unavailable.
+- The migration has not been applied to Supabase; no documents are indexed yet.
+- No crawler, safe-fetch worker, scheduler, seed administration, or crawl monitoring is deployed.
+- This work is on a draft pull request and is not live. Do not merge/deploy until SQL and TypeScript checks pass, the migration is reviewed/applied, and the crawler safety controls are implemented.
