@@ -7,7 +7,7 @@
 - Build command: `npm run build`.
 - Next.js runtime: Netlify's automatic OpenNext adapter; do not pin a separate adapter version.
 - Production deployment: not yet connected or published.
-- Video uploads: the current API route still uses Vercel Blob and must be migrated before a non-Vercel production launch.
+- Video uploads: the application now requests a short-lived, user-authenticated Supabase Storage upload token and uploads directly to the `globora-videos` bucket. The bucket/policies migration is committed but has not yet been applied to Supabase.
 - Search: first-party web/image index migration and crawler/data population are still pending.
 
 ## Netlify project settings
@@ -37,9 +37,10 @@ Add any server-only secrets only after confirming their use in code. Never put a
 1. Review and merge the search foundation PR only after SQL, RLS, and API behavior have been reviewed.
 2. Apply and verify the search database migration.
 3. Implement a secure, rate-limited crawler and populate the index with permitted public pages; do not expose arbitrary URL fetching.
-4. Replace the Vercel Blob upload route with an authenticated, size-limited storage flow and matching Storage policies.
+4. Apply `202612160005_globora_video_storage.sql` in Supabase and verify authenticated users can upload only into their own folder; verify public playback and the 100 MB bucket limit.
 5. Verify web, images, videos, news, login, upload, and error handling in a deploy preview.
-6. Add a custom domain only after its ownership and DNS are confirmed.
+6. Persist feed post metadata in a real posts table; the current feed still uses in-memory demo posts, so uploaded video links do not survive a page reload as posts.
+7. Add a custom domain only after its ownership and DNS are confirmed.
 
 ## How to watch progress
 
