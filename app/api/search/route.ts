@@ -142,16 +142,21 @@ async function firstPartyWebSearch(q: string) {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data, error } = await client
-    .from("search_documents")
-    .select("title,description,canonical_url,language,source_host,fetched_at")
-    .textSearch("search_vector", q, { config: "simple", type: "websearch" })
-    .order("fetched_at", { ascending: false })
-    .limit(20);
+  const { data, error } = await client.rpc("search_globora_web", {
+    p_query: q,
+    p_limit: 20,
+  });
 
   if (error) throw error;
 
-  return (data || []).map((item) => ({
+  return (data || []).map((item: {
+    title: string;
+    description: string | null;
+    canonical_url: string;
+    language: string;
+    source_host: string;
+    fetched_at: string;
+  }) => ({
     title: item.title,
     description: item.description || "",
     url: item.canonical_url,
