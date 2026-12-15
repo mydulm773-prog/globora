@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import * as cheerio from "cheerio";
 
 export const dynamic = "force-dynamic";
@@ -67,7 +68,7 @@ async function duckSearch(q: string) {
     .slice(0, 20);
 }
 
-async function webSearch(q: string) {
+async function puriliSearch(q: string) {
   const url = new URL("https://puri.li/api/search");
   url.searchParams.set("q", q);
   url.searchParams.set("page", "1");
@@ -126,6 +127,53 @@ async function webSearch(q: string) {
       return true;
     })
     .slice(0, 20);
+}
+
+
+async function firstPartyWebSearch(q: string) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !anonKey) {
+    throw new Error("GLOBORA search index is not configured");
+  }
+
+  const client = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data, error } = await client
+    .from("search_documents")
+    .select("title,description,canonical_url,language,source_host,fetched_at")
+    .textSearch("search_vector", q, { config: "simple", type: "websearch" })
+    .order("fetched_at", { ascending: false })
+    .limit(20);
+
+  if (error) throw error;
+
+  return (data || []).map((item) => ({
+    title: item.title,
+    description: item.description || "",
+    url: item.canonical_url,
+    source: "GLOBORA Index",
+    language: item.language,
+    domain: item.source_host,
+    date: item.fetched_at,
+  }));
+}
+
+async function webSearch(q: string) {
+  try {
+    const indexed = await firstPartyWebSearch(q);
+    if (indexed.length > 0) return indexed;
+  } catch (error) {
+    // During rollout, preserve search availability while the first-party
+    // index is being provisioned and populated. Remove this fallback only
+    // after the owned index has adequate coverage and monitoring.
+    console.warn("GLOBORA first-party index unavailable; using temporary fallback:", error);
+  }
+
+  return puriliSearch(q);
 }
 
 async function newsSearch(q: string) {
