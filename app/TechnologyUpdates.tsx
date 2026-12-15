@@ -61,7 +61,7 @@ export default function TechnologyUpdates() {
     <section className="tech-updates" aria-labelledby="tech-updates-title">
       <div className="tech-heading">
         <div>
-          <span className="tech-eyebrow">DISCOVER WHAT'S NEXT</span>
+          <span className="tech-eyebrow">DISCOVER WHAT&apos;S NEXT</span>
           <h2 id="tech-updates-title">Technology Updates</h2>
           <p>Latest technology stories from around the world.</p>
         </div>
