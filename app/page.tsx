@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import TechnologyUpdates from "./TechnologyUpdates";
 import {
   Search,
   Globe,
@@ -213,6 +214,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <TechnologyUpdates />
 
       {/* Footer */}
       <footer className="bg-gray-50 border-t border-gray-200 text-sm text-gray-500">
