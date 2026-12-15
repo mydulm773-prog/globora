@@ -34,7 +34,7 @@ export default function AdvertisePage() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
           <Link href="/" className="text-xl font-extrabold tracking-tight"><span className="text-blue-600">G</span>LOBORA</Link>
-          <Link href="/monetize" className="rounded-full bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Submit an enquiry</Link>
+          <Link href="/monetize" className="rounded-full bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Sign in to enquire</Link>
         </div>
       </header>
 
@@ -46,7 +46,7 @@ export default function AdvertisePage() {
             Introduce your product, service or business to people discovering the web with GLOBORA. Tell us what you want to promote and our team can review your enquiry.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/monetize" className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-3 font-semibold text-white hover:bg-blue-800">Request a promotion review <ArrowRight size={18}/></Link>
+            <Link href="/monetize" className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-3 font-semibold text-white hover:bg-blue-800">Sign in to request a promotion review <ArrowRight size={18}/></Link>
             <Link href="/" className="rounded-lg border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 hover:bg-slate-100">Explore GLOBORA</Link>
           </div>
           <p className="mt-4 text-sm text-slate-500">Submitting an enquiry is free and does not create a paid campaign or guarantee publication.</p>
@@ -86,9 +86,9 @@ export default function AdvertisePage() {
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
             <div>
               <h2 className="text-2xl font-bold">Have a business to promote?</h2>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">Send an enquiry through the GLOBORA promotion page. You will need to sign in before submitting business details.</p>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">Sign in to GLOBORA first, then submit your business details through the promotion page.</p>
             </div>
-            <Link href="/monetize" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-5 py-3 font-semibold text-slate-900 hover:bg-slate-100">Start an enquiry <ArrowRight size={18}/></Link>
+            <Link href="/monetize" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-5 py-3 font-semibold text-slate-900 hover:bg-slate-100">Sign in and enquire <ArrowRight size={18}/></Link>
           </div>
         </section>
 
