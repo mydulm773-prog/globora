@@ -54,7 +54,7 @@ export default function Home() {
     <main className="min-h-screen bg-white text-gray-800 flex flex-col">
       {/* Header */}
       <header className="h-16 px-5 sm:px-8 flex items-center justify-between">
-        <Link href="/" className="font-bold text-xl tracking-tight">
+        <Link href="/" onClick={() => { window.dispatchEvent(new Event("globora-home-refresh")); router.refresh(); }} className="font-bold text-xl tracking-tight">
           <span className="text-blue-600">G</span>
           <span className="text-red-500">L</span>
           <span className="text-yellow-500">O</span>
