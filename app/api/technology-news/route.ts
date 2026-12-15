@@ -55,7 +55,7 @@ type Story = {
 
 async function fetchChannel(channel: Channel, topicQuery: string, category: string): Promise<Story[]> {
   const feedUrl = new URL("https://news.google.com/rss/search");
-  feedUrl.searchParams.set("q", `site:${channel.domain} (${topicQuery})`);
+  feedUrl.searchParams.set("q", `site:${channel.domain} (${topicQuery}) when:7d`);
   feedUrl.searchParams.set("hl", channel.language === "bn" ? "bn" : "en-US");
   feedUrl.searchParams.set("gl", channel.region === "Bangladesh" ? "BD" : "US");
   feedUrl.searchParams.set("ceid", channel.region === "Bangladesh" ? (channel.language === "bn" ? "BD:bn" : "BD:en") : "US:en");
@@ -83,7 +83,7 @@ async function fetchChannel(channel: Channel, topicQuery: string, category: stri
       category,
       region: channel.region,
     };
-  }).get().filter((story) => story.title && story.url).slice(0, 2);
+  }).get().filter((story) => story.title && story.url).slice(0, 5);
 }
 
 async function getArticleImage(url: string): Promise<string> {
