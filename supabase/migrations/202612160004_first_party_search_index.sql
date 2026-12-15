@@ -93,3 +93,32 @@ grant usage, select on sequence public.search_documents_id_seq to service_role;
 grant usage, select on sequence public.search_crawl_seeds_id_seq to service_role;
 grant usage, select on sequence public.search_url_frontier_id_seq to service_role;
 grant usage, select on sequence public.search_crawl_runs_id_seq to service_role;
+
+-- Relevance-ranked, read-only public search. SECURITY INVOKER ensures the
+-- approved/noindex RLS policy remains the authorization boundary.
+create or replace function public.search_globora_web(p_query text, p_limit integer default 20)
+returns table (
+  title text,
+  description text,
+  canonical_url text,
+  language text,
+  source_host text,
+  fetched_at timestamptz
+)
+language sql
+stable
+security invoker
+set search_path = public, pg_temp
+as $$
+  select d.title, d.description, d.canonical_url, d.language, d.source_host, d.fetched_at
+  from public.search_documents as d
+  where d.search_vector @@ websearch_to_tsquery('simple', coalesce(p_query, ''))
+  order by ts_rank_cd(
+    d.search_vector,
+    websearch_to_tsquery('simple', coalesce(p_query, ''))
+  ) desc, d.fetched_at desc
+  limit greatest(1, least(coalesce(p_limit, 20), 50));
+$$;
+
+revoke all on function public.search_globora_web(text, integer) from public;
+grant execute on function public.search_globora_web(text, integer) to anon, authenticated;
