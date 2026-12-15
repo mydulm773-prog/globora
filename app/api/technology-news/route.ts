@@ -64,14 +64,16 @@ function extractFeedImage(item: cheerio.Cheerio<any>): string {
   }
 
   const rawDescription = item.find("description").first().text();
-  const imageMatch = rawDescription.match(/<img[^>]+src=["']([^"']+)["']/i);
-  if (imageMatch?.[1] && /^https?:\/\//i.test(imageMatch[1])) return imageMatch[1];
+  const decodedDescription = cheerio.load(rawDescription).text();
+  const imageMatch = decodedDescription.match(/<img[^>]+(?:src|data-src)=["']([^"']+)["']/i);
+  const descriptionImage = imageMatch?.[1] || "";
+  if (descriptionImage && /^https?:\/\//i.test(descriptionImage)) return descriptionImage;
   return "";
 }
 
 async function fetchChannel(channel: Channel, topicQuery: string, category: string): Promise<Story[]> {
   const feedUrl = new URL("https://news.google.com/rss/search");
-  feedUrl.searchParams.set("q", `site:${channel.domain} (${topicQuery}) when:7d`);
+  feedUrl.searchParams.set("q", `site:${channel.domain} (${topicQuery}) when:3d`);
   feedUrl.searchParams.set("hl", channel.language === "bn" ? "bn" : "en-US");
   feedUrl.searchParams.set("gl", channel.region === "Bangladesh" ? "BD" : "US");
   feedUrl.searchParams.set("ceid", channel.region === "Bangladesh" ? (channel.language === "bn" ? "BD:bn" : "BD:en") : "US:en");
@@ -79,7 +81,7 @@ async function fetchChannel(channel: Channel, topicQuery: string, category: stri
   const response = await fetch(feedUrl, {
     headers: { "User-Agent": "Mozilla/5.0 (compatible; GLOBORA/1.0)", Accept: "application/rss+xml, application/xml, text/xml" },
     cache: "no-store",
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(5500),
   });
   if (!response.ok) return [];
 
@@ -109,14 +111,17 @@ async function getArticleImage(url: string): Promise<string> {
     const response = await fetch(parsed, {
       headers: { "User-Agent": "Mozilla/5.0 (compatible; GLOBORA/1.0)", Accept: "text/html" },
       redirect: "follow",
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(2500),
       cache: "no-store",
     });
     if (!response.ok) return "";
     const html = await response.text();
     const $ = cheerio.load(html);
     const candidate = $('meta[property="og:image"]').attr("content") ||
-      $('meta[name="twitter:image"]').attr("content") || "";
+      $('meta[name="twitter:image"]').attr("content") ||
+      $('link[rel="image_src"]').attr("href") ||
+      $("article img").first().attr("src") ||
+      $("article img").first().attr("data-src") || "";
     if (!candidate) return "";
     const imageUrl = new URL(candidate, response.url);
     return ["http:", "https:"].includes(imageUrl.protocol) ? imageUrl.toString() : "";
@@ -175,5 +180,7 @@ export async function GET(request: Request) {
     bangladeshCount: bangladesh.length,
     internationalCount: international.length,
     channels: channels.map(({ name, region }) => ({ name, region })),
+  }, {
+    headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" },
   });
 }
