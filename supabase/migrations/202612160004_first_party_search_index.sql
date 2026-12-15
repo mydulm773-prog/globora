@@ -40,7 +40,7 @@ create table if not exists public.search_images (
   alt_text text not null default '',
   caption text not null default '',
   source_host text not null,
-  mime_type text not null default 'image/unknown',
+  mime_type text not null,
   width integer,
   height integer,
   indexed_at timestamptz not null default now(),
