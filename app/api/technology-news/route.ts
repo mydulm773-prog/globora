@@ -13,7 +13,7 @@ const topics = [
   { id: "science", label: "Science", query: "science OR space technology OR innovation" },
 ];
 
-function extractImage(item: cheerio.Cheerio<any>, $: cheerio.CheerioAPI) {
+function extractImage(item: cheerio.Cheerio<any>) {
   const mediaImage =
     item.find("media\\:content").first().attr("url") ||
     item.find("media\\:thumbnail").first().attr("url") ||
@@ -56,7 +56,7 @@ export async function GET(request: Request) {
       const description = cheerio.load(rawDescription).text().trim().slice(0, 260);
       const publishedAt = item.find("pubDate").first().text().trim();
       const source = item.find("source").first().text().trim() || "News";
-      const image = extractImage(item, $);
+      const image = extractImage(item);
       return { title, description, url, publishedAt, source, image, category: topic.id };
     }).get().filter((item) => {
       if (!item.title || !item.url || seen.has(item.url)) return false;
