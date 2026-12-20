@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 type EventRow = {
@@ -8,6 +8,7 @@ type EventRow = {
   timezone: string; location: string | null; recurrence_rule: string | null; reminder_minutes: number | null;
 };
 type EventDraft = { title: string; description: string; start: string; end: string; location: string; timezone: string; reminder: string };
+type CalendarNotification = { id: string; event_id: string; title: string; body: string; scheduled_for: string; read_at: string | null };
 const localDateTime = (value: Date) => new Date(value.getTime() - value.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const emptyDraft = (): EventDraft => ({
   title: "", description: "", start: localDateTime(new Date()), end: "", location: "",
@@ -21,7 +22,7 @@ export default function OfficeCalendar() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Loading calendar…");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState("");\n  const [notifications, setNotifications] = useState<CalendarNotification[]>([]);\n  const shownNotifications = useRef(new Set<string>());
 
   const refresh = useCallback(async () => {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -34,7 +35,45 @@ export default function OfficeCalendar() {
     setMessage((data ?? []).length + " calendar events loaded.");
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  const refreshNotifications = useCallback(async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setNotifications([]); return; }
+    const { data, error } = await supabase.from("globora_office_notifications")
+      .select("id,event_id,title,body,scheduled_for,read_at").eq("user_id", user.id)
+      .is("read_at", null).order("scheduled_for", { ascending: false }).limit(30);
+    if (error) return;
+    const pending = (data ?? []) as CalendarNotification[];
+    setNotifications(pending);
+    if ("Notification" in window && Notification.permission === "granted") {
+      for (const item of pending) {
+        if (shownNotifications.current.has(item.id)) continue;
+        shownNotifications.current.add(item.id);
+        const notice = new Notification("GLOBORA Calendar: " + item.title, { body: item.body || "Your event is coming up." });
+        notice.onclick = () => { window.focus(); notice.close(); };
+      }
+    }
+  }, []);
+
+  const markNotificationRead = async (id: string) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { error } = await supabase.from("globora_office_notifications").update({ read_at: new Date().toISOString() }).eq("id", id).eq("user_id", user.id);
+    if (!error) setNotifications(current => current.filter(item => item.id !== id));
+  };
+
+  const enableNotifications = async () => {
+    if (!("Notification" in window)) { setMessage("This browser does not support desktop notifications."); return; }
+    const permission = await Notification.requestPermission();
+    setMessage(permission === "granted" ? "Browser notifications enabled while GLOBORA Calendar is open." : "Browser notification permission was not granted.");
+    if (permission === "granted") await refreshNotifications();
+  };
+
+  useEffect(() => {
+    void refresh();
+    void refreshNotifications();
+    const timer = window.setInterval(() => { void refreshNotifications(); }, 30000);
+    return () => window.clearInterval(timer);
+  }, [refresh, refreshNotifications]);
 
   const reset = () => { setDraft(emptyDraft()); setEditingId(null); };
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -127,9 +166,15 @@ export default function OfficeCalendar() {
       {editingId && <button type="button" disabled={busy} onClick={reset}>Cancel edit</button>}
     </form>
     <div className="calendar-head"><b>Saved events ({filtered.length})</b><button type="button" onClick={exportIcs}>Export .ics</button></div>
+    <section className="calendar-reminders">
+      <div><b>Reminders & Notifications</b><button type="button" onClick={() => void enableNotifications()}>Enable browser notifications</button></div>
+      <small>Reminders are queued by the server every minute. Browser alerts are shown while this calendar is open and notification permission is granted.</small>
+      {notifications.map(item => <article key={item.id}><div><b>{item.title}</b><small>{new Date(item.scheduled_for).toLocaleString()}</small><p>{item.body}</p></div><button type="button" onClick={() => void markNotificationRead(item.id)}>Mark read</button></article>)}
+      {!notifications.length && <small>No pending reminders.</small>}
+    </section>
     <input className="calendar-search" aria-label="Search calendar" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search events"/>
     {filtered.map(item => <article key={item.id}><div><b>{item.title}</b><small>{new Date(item.starts_at).toLocaleString()} · {item.timezone}{item.location ? " · " + item.location : ""}</small><p>{item.description}</p>{item.reminder_minutes !== null && <small>Reminder preference: {item.reminder_minutes} minutes before</small>}</div><div className="event-actions"><button type="button" disabled={busy} onClick={() => edit(item)}>Edit</button><button type="button" disabled={busy} onClick={() => void remove(item.id)}>Delete</button></div></article>)}
     <p role="status" aria-live="polite">{message}</p>
-    <style jsx>{`.office-calendar{padding:14px}.office-calendar form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.office-calendar input,.office-calendar select,.office-calendar textarea{min-width:0;padding:9px;border:1px solid #dfe5ef;border-radius:7px;font-size:11px}.office-calendar label{display:grid;gap:4px;font-size:10px;color:#77849a}.office-calendar textarea{grid-column:1/-1;min-height:60px}.office-calendar form button,.calendar-head button,.office-calendar article button{padding:8px 11px;border:1px solid #e2e7f0;border-radius:7px;background:#fff;color:#5366b8;font-size:10px}.office-calendar form button:first-of-type{background:#4c60d2;color:white}.calendar-head{display:flex;justify-content:space-between;align-items:center;margin:15px 0 8px;font-size:11px}.calendar-search{width:100%;margin-bottom:8px}.office-calendar article{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid #edf0f5}.office-calendar article b,.office-calendar article small{display:block}.office-calendar article small{font-size:10px;color:#8491a7;margin-top:4px}.office-calendar article p,.office-calendar>p{font-size:11px;color:#78869c}.event-actions{display:flex;gap:5px;align-items:flex-start}.office-calendar article button{align-self:flex-start}@media(max-width:600px){.office-calendar form{grid-template-columns:1fr}}`}</style>
+    <style jsx>{`.office-calendar{padding:14px}.office-calendar form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.office-calendar input,.office-calendar select,.office-calendar textarea{min-width:0;padding:9px;border:1px solid #dfe5ef;border-radius:7px;font-size:11px}.office-calendar label{display:grid;gap:4px;font-size:10px;color:#77849a}.office-calendar textarea{grid-column:1/-1;min-height:60px}.office-calendar form button,.calendar-head button,.office-calendar article button{padding:8px 11px;border:1px solid #e2e7f0;border-radius:7px;background:#fff;color:#5366b8;font-size:10px}.office-calendar form button:first-of-type{background:#4c60d2;color:white}.calendar-head{display:flex;justify-content:space-between;align-items:center;margin:15px 0 8px;font-size:11px}.calendar-search{width:100%;margin-bottom:8px}.calendar-reminders{margin:12px 0;padding:10px;border:1px solid #e6eaf2;border-radius:8px}.calendar-reminders>div{display:flex;justify-content:space-between;gap:8px;align-items:center}.calendar-reminders button{padding:6px 9px;border:1px solid #dce2ec;border-radius:7px;background:white;color:#5366b8;font-size:10px}.calendar-reminders>small{display:block;font-size:10px;color:#8491a7;margin-top:6px}.calendar-reminders article{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #edf0f5}.calendar-reminders article b,.calendar-reminders article small{display:block}.office-calendar article{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid #edf0f5}.office-calendar article b,.office-calendar article small{display:block}.office-calendar article small{font-size:10px;color:#8491a7;margin-top:4px}.office-calendar article p,.office-calendar>p{font-size:11px;color:#78869c}.event-actions{display:flex;gap:5px;align-items:flex-start}.office-calendar article button{align-self:flex-start}@media(max-width:600px){.office-calendar form{grid-template-columns:1fr}}`}</style>
   </div>;
 }
