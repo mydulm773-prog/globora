@@ -65,7 +65,7 @@ export default function OfficeDrive() {
       if (error || !data) throw error ?? new Error("File not found.");
       const url = URL.createObjectURL(data);
       const anchor = document.createElement("a");
-      anchor.href = url; anchor.download = file.name.replace(/^\\d+-[0-9a-f-]+-/, "");
+      anchor.href = url; anchor.download = file.name.replace(/^\d+-[0-9a-f-]+-/, "");
       document.body.appendChild(anchor); anchor.click(); anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setMessage("Download started.");
@@ -88,7 +88,7 @@ export default function OfficeDrive() {
     </div>
     <p role="status" className="drive-status">{message}</p>
     {!userId ? <p>Sign in to upload and manage private files.</p> : files.length ? <div className="database-table-wrap"><table><thead><tr><th>File</th><th>Size</th><th>Action</th></tr></thead><tbody>
-      {files.map(file => <tr key={file.name}><td>{file.name.replace(/^\\d+-[0-9a-f-]+-/, "")}</td><td>{((file.metadata?.size ?? 0) / 1024).toFixed(1)} KB</td><td><button disabled={busy} onClick={() => void download(file)}>Download</button> <button disabled={busy} onClick={() => void remove(file)}>Delete</button></td></tr>)}
+      {files.map(file => <tr key={file.name}><td>{file.name.replace(/^\d+-[0-9a-f-]+-/, "")}</td><td>{((file.metadata?.size ?? 0) / 1024).toFixed(1)} KB</td><td><button disabled={busy} onClick={() => void download(file)}>Download</button> <button disabled={busy} onClick={() => void remove(file)}>Delete</button></td></tr>)}
     </tbody></table></div> : <p>Your Cloud Drive is empty. Upload a document to begin.</p>}
   </section>;
 }
