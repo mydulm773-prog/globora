@@ -24,4 +24,5 @@ test("returns spreadsheet errors for invalid and unsafe calculations", () => {
   assert.equal(evaluateCell({ A1: "=SQRT(-1)" }, "A1"), "#NUM!");
   assert.equal(evaluateCell({ A1: "=UNKNOWN(1)" }, "A1"), "#FORMULA!");
   assert.equal(evaluateCell({ A1: "=B1", B1: "=A1" }, "A1"), "#CIRCULAR!");
+  assert.equal(evaluateCell({ A1: "10", B1: "=A1" }, "B1"), "10");
 });
