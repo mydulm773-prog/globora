@@ -111,7 +111,6 @@ export function OfficeSheetCloudSync({ name, grid, sheets, onLoad }: SheetSyncPr
   return <span className="office-cloud-state" title={status}>● {status}</span>;
 }
 
-type WorkbookSheet = { name: string; grid: Grid };
 type XlsxProps = { grid: Grid; name: string; sheets: WorkbookSheet[]; activeSheet: number; onImport: (grid: Grid, name: string, sheets: WorkbookSheet[]) => void };
 export function OfficeXlsxControls({ grid, name, sheets, activeSheet, onImport }: XlsxProps) {
   const [busy, setBusy] = useState(false);
