@@ -273,7 +273,7 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
         <button onClick={() => window.print()}>Print</button>
         <input ref={writerFileRef} type="file" accept=".txt,text/plain,.md,text/markdown" hidden onChange={async event => { const file = event.target.files?.[0]; if (file) { setWriter(await file.text()); setName(file.name.replace(/\.(txt|md)$/i, "")); } event.currentTarget.value = ""; }}/>
       </div>
-      <OfficeFormatExports name={name} writer={writer} slides={slides} />
+      <OfficeFormatExports name={name} writer={writer} slides={slides} onImportWriter={(text, filename) => { setWriter(text); setName(filename); }} onImportSlides={(items, filename) => { setSlides(items.map((item, index) => ({ id: Date.now() + index, title: item.title, body: item.body }))); setActiveSlide(0); setName(filename); }} />
       <textarea aria-label="Writer document" value={writer} onChange={event => setWriter(event.target.value)} placeholder="Start writing…"/>
       <small>{writer.length} characters · Autosaved locally and to cloud when signed in. TXT import/export available.</small>
     </div>}
