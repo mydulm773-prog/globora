@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, feat/globora-office-foundation, feat/globora-office-real-file-workflows, feat/globora-writer-docx-preservation, feat/globora-office-restore-rollback, feat/globora-office-complete-backup-recovery, feat/globora-office-live-backup-smoke]
   push:
-    branches: [main, feat/globora-office-foundation, feat/globora-writer-docx-preservation, feat/globora-office-restore-rollback, feat/globora-office-complete-backup-recovery]
+    branches: [main, feat/globora-office-foundation, feat/globora-writer-docx-preservation, feat/globora-office-restore-rollback, feat/globora-office-complete-backup-recovery, feat/globora-office-live-backup-smoke]
 
 permissions:
   contents: read
