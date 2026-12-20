@@ -132,7 +132,7 @@ export function OfficeXlsxControls({ grid, name, onImport }: XlsxProps) {
     setBusy(true); setMessage("");
     try {
       const XLSX = await loadXlsx();
-      const addresses = Object.keys(grid).map(address => ({ address, match: /^([A-Z]+)(\\d+)$/.exec(address) })).filter(item => item.match);
+      const addresses = Object.keys(grid).map(address => ({ address, match: /^([A-Z]+)(\d+)$/.exec(address) })).filter(item => item.match);
       const maxRow = Math.max(1, ...addresses.map(item => Number(item.match![2])));
       const columnNumber = (letters: string) => [...letters].reduce((sum, char) => sum * 26 + char.charCodeAt(0) - 64, 0);
       const maxColumn = Math.max(1, ...addresses.map(item => columnNumber(item.match![1])));
