@@ -58,11 +58,13 @@ export default function OfficeCalendar() {
         location: draft.location.trim() || null, reminder_minutes: reminder,
         updated_at: new Date().toISOString()
       };
-      const query = editingId
-        ? supabase.from("globora_office_calendar_events").update(payload).eq("id", editingId).eq("user_id", user.id)
-        : supabase.from("globora_office_calendar_events").insert({ ...payload, user_id: user.id });
-      const { error } = await query;
-      if (error) throw error;
+      if (editingId) {
+        const { error } = await supabase.from("globora_office_calendar_events").update(payload).eq("id", editingId).eq("user_id", user.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("globora_office_calendar_events").insert({ ...payload, user_id: user.id });
+        if (error) throw error;
+      }
       reset();
       await refresh();
       setMessage(editingId ? "Event updated." : "Event saved.");
