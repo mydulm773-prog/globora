@@ -9,7 +9,8 @@ import {
   Users, X, Mail,
 } from "lucide-react";
 import { OfficeModules, OfficeSheetCloudSync, OfficeXlsxControls } from "./OfficeModules";
-import { evaluateCell } from "./formulas";
+import formulaEngine from "./formulas";
+const { evaluateCell } = formulaEngine;
 
 type Grid = Record<string, string>;
 const columns = "ABCDEFGH".split("");
