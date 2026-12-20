@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { getStoredFileName, isSafeBackupPath, validateBackupSnapshot } from "./backup-utils.mjs";
+import { cleanupUploadedRestorePaths, getStoredFileName, isSafeBackupPath, validateBackupSnapshot } from "./backup-utils.mjs";
 
 type DriveFile = { name: string; id?: string | null; metadata?: { size?: number; mimetype?: string } | null; created_at?: string | null };
 type BackupRecord = { id: string; storage_path: string; file_size_bytes: number; created_at: string; checksum_sha256: string };
@@ -71,7 +71,6 @@ export default function OfficeDrive() {
     let alive = true;
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       const uid = session?.user?.id ?? null;
-      activeUserRef.current = uid;
       activeUserRef.current = uid;
       setUserId(uid);
       if (uid) void refresh(uid);
@@ -233,7 +232,7 @@ export default function OfficeDrive() {
       setMessage("This backup has no valid integrity checksum and cannot be restored safely.");
       return;
     }
-    if (!window.confirm("Restore this backup? A safety backup of your current Office data will be created first. Matching modules will then be replaced; modules not present in the backup will remain unchanged.")) return;
+    if (!window.confirm("Restore this backup? A safety backup of your current Office data will be created first. All structured Office module records will then be replaced by the selected snapshot; modules absent from it will be removed.")) return;
     setBusy(true);
     setMessage("Creating a safety backup before restore…");
     const uploadedRestorePaths: string[] = [];
@@ -263,7 +262,6 @@ export default function OfficeDrive() {
         uploadedRestorePaths.push(path);
       }
       if (activeUserRef.current !== restoreUserId) throw new Error("The signed-in account changed before Office records could be restored.");
-      if (activeUserRef.current !== restoreUserId) throw new Error("The signed-in account changed before Office records could be restored.");
       const { data: restoredCount, error: restoreError } = await supabase.rpc("globora_office_restore_manual_snapshot", {
         p_files: snapshot.files
       });
@@ -274,8 +272,8 @@ export default function OfficeDrive() {
     } catch (error) {
       let rollbackMessage = "";
       if (!recordsCommitted && uploadedRestorePaths.length) {
-        const { error: rollbackError } = await supabase.storage.from(DRIVE_BUCKET).remove(uploadedRestorePaths);
-        if (rollbackError) rollbackMessage = " Cleanup of partially restored Drive files also failed: " + errorMessage(rollbackError, "Unknown cleanup error.");
+        const cleanupError = await cleanupUploadedRestorePaths(supabase.storage, DRIVE_BUCKET, uploadedRestorePaths);
+        if (cleanupError) rollbackMessage = " Cleanup of partially restored Drive files also failed: " + cleanupError;
       }
       if (activeUserRef.current === userId) await refresh(userId);
       setMessage("Restore stopped: " + errorMessage(error, "Unknown error.") + ". The pre-restore safety backup remains available." + rollbackMessage);
