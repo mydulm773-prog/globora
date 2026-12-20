@@ -22,9 +22,10 @@ type XlsxApi = {
   read: (data: ArrayBuffer, options: { type: string }) => { SheetNames: string[]; Sheets: Record<string, unknown> };
   utils: {
     sheet_to_json: (sheet: unknown, options: Record<string, unknown>) => unknown[][];
-    aoa_to_sheet: (data: unknown[][]) => unknown;
+    aoa_to_sheet: (data: unknown[][]) => Record<string, { v?: unknown; f?: string; t?: string }>;
     book_new: () => unknown;
     book_append_sheet: (book: unknown, sheet: unknown, name: string) => void;
+    encode_cell: (address: { r: number; c: number }) => string;
   };
   writeFile: (book: unknown, filename: string) => void;
 };
@@ -126,9 +127,16 @@ export function OfficeXlsxControls({ grid, name, sheets, activeSheet, onImport }
       const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
       if (!workbook.SheetNames.length) throw new Error("This workbook has no worksheets.");
       const importedSheets = workbook.SheetNames.map(sheetName => {
-        const values = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, raw: false, defval: "" });
+        const worksheet = workbook.Sheets[sheetName] as Record<string, { v?: unknown; w?: string; f?: string }>;
+        const values = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: true, defval: "" });
         const next: Grid = {};
-        values.forEach((line, row) => line.forEach((value, column) => { next[columnLabel(column) + String(row + 1)] = String(value ?? ""); }));
+        values.forEach((line, row) => line.forEach((value, column) => {
+          const address = columnLabel(column) + String(row + 1);
+          const cell = worksheet[address];
+          // Keep formulas as formulas rather than flattening them to cached display values.
+          // For non-formula cells retain the source value's textual representation.
+          next[address] = cell?.f ? "=" + cell.f : String(cell?.w ?? value ?? "");
+        }));
         return { name: sheetName, grid: next };
       });
       onImport(importedSheets[0].grid, file.name.replace(/\.xlsx?$/i, ""), importedSheets);
@@ -149,7 +157,19 @@ export function OfficeXlsxControls({ grid, name, sheets, activeSheet, onImport }
         const rowCount = Math.max(1, ...cells.map(item => Number(item.match![2])));
         const colCount = Math.max(1, ...cells.map(item => columnNumber(item.match![1])));
         const data = Array.from({ length: rowCount }, (_, row) => Array.from({ length: colCount }, (_, col) => source[`${columnLabel(col)}${row + 1}`] ?? ""));
-        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(data), (sheet.name || `Sheet${index + 1}`).slice(0, 31));
+        const worksheet = XLSX.utils.aoa_to_sheet(data);
+        // aoa_to_sheet treats formula-looking strings as plain text. Restore formula
+        // cell metadata explicitly so Excel recalculates formulas when the file opens.
+        cells.forEach(({ address }) => {
+          const value = source[address];
+          if (typeof value === "string" && value.startsWith("=") && value.length > 1) {
+            const cell = worksheet[address] ?? (worksheet[address] = {});
+            cell.f = value.slice(1);
+            delete cell.v;
+            delete cell.t;
+          }
+        });
+        XLSX.utils.book_append_sheet(workbook, worksheet, (sheet.name || `Sheet${index + 1}`).slice(0, 31));
       });
       XLSX.writeFile(workbook, (name.replace(/[^\w-]+/g, "-") || "workbook") + ".xlsx");
       setMessage(`Excel file exported with ${exportSheets.length} editable worksheet(s).`);
