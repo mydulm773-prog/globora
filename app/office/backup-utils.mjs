@@ -36,5 +36,24 @@ export function validateBackupSnapshot(snapshot, expectedUserId) {
     if (file.created_at !== undefined && (typeof file.created_at !== "string" || !Number.isFinite(Date.parse(file.created_at)))) return "A backup entry has an invalid creation date.";
     if (file.updated_at !== undefined && (typeof file.updated_at !== "string" || !Number.isFinite(Date.parse(file.updated_at)))) return "A backup entry has an invalid update date.";
   }
+  if (snapshot.binaryFiles !== undefined) {
+    if (!Array.isArray(snapshot.binaryFiles)) return "Backup binary file list is invalid.";
+    if (snapshot.binaryFiles.length > 200) return "Backup contains too many binary files.";
+    let totalBytes = 0;
+    const paths = new Set();
+    for (const file of snapshot.binaryFiles) {
+      if (!file || typeof file !== "object" || typeof file.name !== "string" || typeof file.originalName !== "string" ||
+          typeof file.contentType !== "string" || typeof file.base64 !== "string" || !Number.isInteger(file.size) || file.size < 0) {
+        return "A binary backup entry is invalid.";
+      }
+      if (file.name.includes("/") || file.name.includes("..") || paths.has(file.name)) return "A binary backup path is unsafe or duplicated.";
+      if (file.base64.length > 25_000_000 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(file.base64)) return "A binary backup payload is invalid.";
+      const decodedSize = Math.floor(file.base64.length * 3 / 4) - (file.base64.endsWith("==") ? 2 : file.base64.endsWith("=") ? 1 : 0);
+      if (decodedSize !== file.size) return "A binary backup file size is inconsistent.";
+      totalBytes += file.size;
+      if (totalBytes > 18 * 1024 * 1024) return "Binary files exceed the safe backup payload limit.";
+      paths.add(file.name);
+    }
+  }
   return null;
 }
