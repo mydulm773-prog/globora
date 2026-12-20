@@ -4,6 +4,7 @@ function evaluateCell(grid, address, depth = 0) {
     if (depth > 12) return "#CIRCULAR!";
 
     const expression = raw.slice(1).trim().toUpperCase();
+    if (/^[A-H]\\d+$/.test(expression)) return evaluateCell(grid, expression, depth + 1);
     const cellValue = (token) => {
       const value = /^[A-H]\d+$/.test(token) ? evaluateCell(grid, token, depth + 1) : token;
       if (value === "") return 0;
