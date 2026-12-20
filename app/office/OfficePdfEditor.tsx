@@ -25,7 +25,8 @@ export default function OfficePdfEditor() {
   const [overlay, setOverlay] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Open a PDF to add editable text annotations and export a revised PDF.");
-  const [pageCount, setPageCount] = useState(0);\n  const [targetPage, setTargetPage] = useState("all");
+  const [pageCount, setPageCount] = useState(0);
+  const [targetPage, setTargetPage] = useState("all");
   const openFile = async (file?: File) => {
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) { setMessage("PDF is larger than the 20 MB editing limit."); return; }
