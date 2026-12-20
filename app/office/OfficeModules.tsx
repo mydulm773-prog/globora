@@ -131,7 +131,7 @@ export function OfficeXlsxControls({ grid, name, sheets, activeSheet, onImport }
         values.forEach((line, row) => line.forEach((value, column) => { next[columnLabel(column) + String(row + 1)] = String(value ?? ""); }));
         return { name: sheetName, grid: next };
       });
-      onImport(importedSheets[0].grid, file.name.replace(/\\.xlsx?$/i, ""), importedSheets);
+      onImport(importedSheets[0].grid, file.name.replace(/\.xlsx?$/i, ""), importedSheets);
       setMessage(`Imported ${importedSheets.length} worksheets. Switch tabs to edit each sheet; all sheets are retained on export.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Excel import failed."); }
     finally { setBusy(false); }
@@ -145,13 +145,13 @@ export function OfficeXlsxControls({ grid, name, sheets, activeSheet, onImport }
       const columnNumber = (letters: string) => [...letters].reduce((sum, char) => sum * 26 + char.charCodeAt(0) - 64, 0);
       exportSheets.forEach((sheet, index) => {
         const source = index === activeSheet ? grid : sheet.grid;
-        const cells = Object.keys(source).map(address => ({ address, match: /^([A-Z]+)(\\d+)$/.exec(address) })).filter(item => item.match);
+        const cells = Object.keys(source).map(address => ({ address, match: /^([A-Z]+)(\d+)$/.exec(address) })).filter(item => item.match);
         const rowCount = Math.max(1, ...cells.map(item => Number(item.match![2])));
         const colCount = Math.max(1, ...cells.map(item => columnNumber(item.match![1])));
         const data = Array.from({ length: rowCount }, (_, row) => Array.from({ length: colCount }, (_, col) => source[`${columnLabel(col)}${row + 1}`] ?? ""));
         XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(data), (sheet.name || `Sheet${index + 1}`).slice(0, 31));
       });
-      XLSX.writeFile(workbook, (name.replace(/[^\\w-]+/g, "-") || "workbook") + ".xlsx");
+      XLSX.writeFile(workbook, (name.replace(/[^\w-]+/g, "-") || "workbook") + ".xlsx");
       setMessage(`Excel file exported with ${exportSheets.length} editable worksheet(s).`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Excel export failed."); }
     finally { setBusy(false); }
