@@ -18,7 +18,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> fileChooserCallback;
     private static final int FILE_CHOOSER_REQUEST = 4102;
-    private static final String APP_HOST = "globora-zaxr.vercel.app";
+    private static final String APP_HOST = Uri.parse(BuildConfig.GLOBORA_WEB_URL).getHost();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
