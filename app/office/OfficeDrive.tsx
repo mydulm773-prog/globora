@@ -14,7 +14,8 @@ type BackupSnapshot = { app: string; schemaVersion: number; userId: string; crea
 const DRIVE_BUCKET = "globora-office-drive";
 const BACKUP_BUCKET = "globora-backups";
 const MAX_DRIVE_FILE_BYTES = 50 * 1024 * 1024;
-const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
+const MAX_BACKUP_BYTES = 100 * 1024 * 1024;
+const DRIVE_LIST_PAGE_SIZE = 100;
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -135,12 +136,22 @@ export default function OfficeDrive() {
     const { data: rows, error: readError } = await supabase.from("globora_office_files")
       .select("module,name,content,created_at,updated_at").eq("user_id", uid);
     if (readError) throw readError;
-    const { data: driveItems, error: driveListError } = await supabase.storage.from(DRIVE_BUCKET).list(uid, { limit: 200 });
-    if (driveListError) throw driveListError;
+    const driveItems: DriveFile[] = [];
+    for (let offset = 0; ; offset += DRIVE_LIST_PAGE_SIZE) {
+      const { data: page, error: driveListError } = await supabase.storage.from(DRIVE_BUCKET).list(uid, { limit: DRIVE_LIST_PAGE_SIZE, offset, sortBy: { column: "name", order: "asc" } });
+      if (driveListError) throw driveListError;
+      const visiblePage = (page ?? []).filter(entry => entry.id !== null && entry.name && !entry.name.startsWith(".")) as DriveFile[];
+      driveItems.push(...visiblePage);
+      if (!page || page.length < DRIVE_LIST_PAGE_SIZE) break;
+    }
     const binaryFiles: BackupBinaryFile[] = [];
-    for (const item of (driveItems ?? []).filter(entry => entry.id !== null && entry.name && !entry.name.startsWith("."))) {
+    let totalDriveBytes = 0;
+    for (const item of driveItems) {
       const { data: fileBlob, error: fileError } = await supabase.storage.from(DRIVE_BUCKET).download(uid + "/" + item.name);
       if (fileError || !fileBlob) throw fileError ?? new Error("Could not read Drive file " + item.name);
+      totalDriveBytes += fileBlob.size;
+      if (fileBlob.size > MAX_DRIVE_FILE_BYTES) throw new Error("A Cloud Drive file exceeds the 50 MB per-file limit: " + getStoredFileName(item.name));
+      if (totalDriveBytes > 70 * 1024 * 1024) throw new Error("Cloud Drive files exceed the 70 MB total binary backup limit. Remove or download some files before backing up.");
       const bytes = new Uint8Array(await fileBlob.arrayBuffer());
       let binary = "";
       for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
@@ -157,7 +168,7 @@ export default function OfficeDrive() {
     const validationError = validateBackupSnapshot(snapshot, uid);
     if (validationError) throw new Error(validationError);
     const blob = new Blob([JSON.stringify(snapshot)], { type: "application/json" });
-    if (blob.size > MAX_BACKUP_BYTES) throw new Error("Backup exceeds the 20 MB cloud backup limit.");
+    if (blob.size > MAX_BACKUP_BYTES) throw new Error("Backup exceeds the 100 MB cloud backup limit.");
     const checksum = await sha256(blob);
     const path = uid + "/" + Date.now() + "-" + crypto.randomUUID() + ".globora-backup.json";
     const { error: uploadError } = await supabase.storage.from(BACKUP_BUCKET).upload(path, blob, {
@@ -234,7 +245,7 @@ export default function OfficeDrive() {
       setMessage("Safety backup saved (" + safetyCount + " modules). Downloading selected backup…");
       const { data: blob, error: downloadError } = await supabase.storage.from(BACKUP_BUCKET).download(backup.storage_path);
       if (downloadError || !blob) throw downloadError ?? new Error("Backup file not found.");
-      if (blob.size > MAX_BACKUP_BYTES || blob.size !== Number(backup.file_size_bytes)) throw new Error("Backup size does not match its saved record.");
+      if (blob.size > MAX_BACKUP_BYTES || blob.size !== Number(backup.file_size_bytes)) throw new Error("Backup size does not match its saved record or the 100 MB safety limit.");
       if (await sha256(blob) !== backup.checksum_sha256.toLowerCase()) throw new Error("Backup integrity check failed. No data was restored.");
       const parsed: unknown = JSON.parse(await blob.text());
       const validationError = validateBackupSnapshot(parsed, restoreUserId);
@@ -289,6 +300,7 @@ export default function OfficeDrive() {
       if (data.size !== Number(backup.file_size_bytes) || !backup.checksum_sha256 || await sha256(data) !== backup.checksum_sha256.toLowerCase()) {
         throw new Error("Backup integrity check failed. Download cancelled.");
       }
+      if (data.size > MAX_BACKUP_BYTES) throw new Error("Backup exceeds the 100 MB download safety limit.");
       downloadBlob(data, "GLOBORA-Office-Backup-" + new Date(backup.created_at).toISOString().slice(0, 10) + ".json");
       setMessage("Verified backup download started.");
     } catch (error) { setMessage(errorMessage(error, "Backup download failed.")); }
@@ -333,10 +345,10 @@ export default function OfficeDrive() {
       {files.map(file => <tr key={file.name}><td>{getStoredFileName(file.name)}</td><td>{((file.metadata?.size ?? 0) / 1024).toFixed(1)} KB</td><td><button disabled={busy} onClick={() => void download(file)}>Download</button> <button disabled={busy} onClick={() => void remove(file)}>Delete</button></td></tr>)}
     </tbody></table></div> : <p>Your Cloud Drive is empty. Upload a document to begin.</p>}
     <div className="backup-panel">
-      <div className="drive-head"><div><h3>Cloud Backup & Restore</h3><p>Office workspace + Cloud Drive binary files (20 MB backup archive limit)</p></div>
+      <div className="drive-head"><div><h3>Cloud Backup & Restore</h3><p>Office workspace + Cloud Drive binary files (100 MB archive limit · up to 70 MB Drive data)</p></div>
         <button className="office-xlsx-button" disabled={!userId || busy} onClick={() => void createBackup()}>{busy ? "Working…" : "Back up now"}</button>
       </div>
-      <p className="drive-status">Private to your signed-in account · Maximum backup size 20 MB · Last 30 backups shown. Restore creates a safety backup first.</p>
+      <p className="drive-status">Private to your signed-in account · Maximum backup archive 100 MB · Drive binary data up to 70 MB · Last 30 backups shown. Restore creates a safety backup first.</p>
       {!backups.length ? <p>No cloud backups yet.</p> : <div className="database-table-wrap"><table><thead><tr><th>Created</th><th>Size</th><th>Actions</th></tr></thead><tbody>
         {backups.map(backup => <tr key={backup.id}><td>{new Date(backup.created_at).toLocaleString()}</td><td>{(Number(backup.file_size_bytes) / 1024).toFixed(1)} KB</td><td><button disabled={busy} onClick={() => void restoreBackup(backup)}>Restore</button> <button disabled={busy} onClick={() => void downloadBackup(backup)}>Download</button> <button disabled={busy} onClick={() => void deleteBackup(backup)}>Delete</button></td></tr>)}
       </tbody></table></div>}
