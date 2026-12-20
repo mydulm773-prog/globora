@@ -149,6 +149,7 @@ export function OfficeXlsxControls({ grid, name, onImport }: XlsxProps) {
 type ModulesProps = { module: string; initialName: string };
 export function OfficeModules({ module, initialName }: ModulesProps) {
   const [userId, setUserId] = useState<string | null>(null);
+  const writerFileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(initialName);
   const [writer, setWriter] = useState("Welcome to GLOBORA Writer\n\nStart writing your document here.");
   const [slides, setSlides] = useState<Slide[]>([{ id: 1, title: "Welcome", body: "Create a presentation with GLOBORA Slides." }]);
