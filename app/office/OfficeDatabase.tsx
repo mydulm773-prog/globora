@@ -71,7 +71,9 @@ export default function OfficeDatabase() {
     setBusy(true);
     try {
       const next = [...columns, { name: label, type: "text" as const }];
-      const { error } = await supabase.from("globora_office_database_tables").update({ schema_json: { columns: next }, updated_at: new Date().toISOString() }).eq("id", active.id);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sign in first.");
+      const { error } = await supabase.from("globora_office_database_tables").update({ schema_json: { columns: next }, updated_at: new Date().toISOString() }).eq("id", active.id).eq("user_id", user.id);
       if (error) throw error;
       setColumnName("");
       setActive({ ...active, schema_json: { columns: next } });
@@ -102,7 +104,9 @@ export default function OfficeDatabase() {
   const saveRow = async (id: string) => {
     const current = rows.find(row => row.id === id);
     if (!current) return;
-    const { error } = await supabase.from("globora_office_database_rows").update({ row_data: current.row_data, updated_at: new Date().toISOString() }).eq("id", id);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setMessage("Sign in first."); return; }
+    const { error } = await supabase.from("globora_office_database_rows").update({ row_data: current.row_data, updated_at: new Date().toISOString() }).eq("id", id).eq("user_id", user.id);
     if (error) setMessage("Save failed: " + error.message);
     else setMessage("Changes saved.");
   };
@@ -111,7 +115,9 @@ export default function OfficeDatabase() {
     if (!current) return;
     const next = { ...current.row_data, [column]: value };
     setRows(items => items.map(row => row.id === id ? { ...row, row_data: next } : row));
-    const { error } = await supabase.from("globora_office_database_rows").update({ row_data: next, updated_at: new Date().toISOString() }).eq("id", id);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setMessage("Sign in first."); return; }
+    const { error } = await supabase.from("globora_office_database_rows").update({ row_data: next, updated_at: new Date().toISOString() }).eq("id", id).eq("user_id", user.id);
     if (error) setMessage("Save failed: " + error.message);
   };
 
@@ -119,7 +125,9 @@ export default function OfficeDatabase() {
     if (busy) return;
     setBusy(true);
     try {
-      const { error } = await supabase.from("globora_office_database_rows").delete().eq("id", id);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sign in first.");
+      const { error } = await supabase.from("globora_office_database_rows").delete().eq("id", id).eq("user_id", user.id);
       if (error) throw error;
       setRows(items => items.filter(row => row.id !== id));
       setMessage("Row deleted.");
