@@ -45,7 +45,9 @@ export default function OfficePdfEditor() {
         page.drawText(overlay.trim().slice(0, 500), { x: 36, y: 28, size: 10, font, color: lib.rgb(0.15, 0.2, 0.35), maxWidth: Math.max(100, size.width - 72), lineHeight: 12 });
       }
       const bytes = await doc.save();
-      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      const pdfBuffer = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(pdfBuffer).set(bytes);
+      const url = URL.createObjectURL(new Blob([pdfBuffer], { type: "application/pdf" }));
       const a = document.createElement("a"); a.href = url; a.download = fileName.replace(/\.pdf$/i, "") + "-edited.pdf"; a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       setMessage("Edited PDF exported with a text annotation on each page. Original file was not changed.");
