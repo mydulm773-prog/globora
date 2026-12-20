@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateCell } from "./formulas.js";
+import formulas from "./formulas.js";
+const { evaluateCell } = formulas;
 
 const grid = { A1: "2", B1: "3", A2: "4", B2: "5", C1: "=A1+B1", C2: "=A1*B2" };
 test("calculates arithmetic and cell references", () => {
