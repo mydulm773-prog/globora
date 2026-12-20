@@ -43,11 +43,24 @@ export default function OfficeFormatExports({ name, writer, slides, onImportWrit
       if (!window.JSZip) throw new Error("DOCX package engine did not initialize.");
       const packageZip = await window.JSZip.loadAsync(sourceBuffer);
       if (!packageZip.files["word/document.xml"]) throw new Error("This file is not a valid Word DOCX document.");
-      await loadScript("https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js");
-      if (!window.mammoth) throw new Error("DOCX import engine did not initialize.");
-      const result = await window.mammoth.extractRawText({ arrayBuffer: sourceBuffer });
-      if (!result.value.trim()) throw new Error("No readable text was found in this DOCX file.");
-      onImportWriter?.(result.value, file.name.replace(/\.docx$/i, ""), toBase64(sourceBuffer));
+      const mainXml = await packageZip.files["word/document.xml"].async("string");
+      const parsed = new DOMParser().parseFromString(mainXml, "application/xml");
+      if (parsed.querySelector("parsererror")) throw new Error("The Word document XML is invalid.");
+      const paragraphText = (paragraph: Element) => {
+        const collect = (node: Node): string => {
+          if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+          if (node.nodeType !== Node.ELEMENT_NODE) return "";
+          const element = node as Element;
+          if (element.tagName === "w:t") return element.textContent ?? "";
+          if (element.tagName === "w:tab") return "\t";
+          if (element.tagName === "w:br" || element.tagName === "w:cr") return "\n";
+          return Array.from(node.childNodes).map(collect).join("");
+        };
+        return Array.from(paragraph.childNodes).map(collect).join("");
+      };
+      const importedText = Array.from(parsed.getElementsByTagName("w:p")).map(paragraphText).join("\n");
+      if (!importedText.trim()) throw new Error("No readable text was found in this DOCX file.");
+      onImportWriter?.(importedText, file.name.replace(/\.docx$/i, ""), toBase64(sourceBuffer));
       setMessage("DOCX imported. Original DOCX package retained; supported paragraph edits will keep embedded media, tables, styles, headers, footers and layout parts.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "DOCX import failed."); }
     finally { setBusy(false); }
@@ -99,10 +112,16 @@ export default function OfficeFormatExports({ name, writer, slides, onImportWrit
             const text = xmlDocument.createElementNS("http://schemas.openxmlformats.org/wordprocessingml/2006/main", "w:t");
             run.appendChild(text); paragraph.appendChild(run); nodes = [text];
           }
-          nodes[0].textContent = value;
-          if (value.startsWith(" ") || value.endsWith(" ")) nodes[0].setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
-          else nodes[0].removeAttributeNS("http://www.w3.org/XML/1998/namespace", "space");
-          nodes.slice(1).forEach(node => { node.textContent = ""; });
+          const originalLengths = nodes.map(node => (node.textContent ?? "").length);
+          let offset = 0;
+          nodes.forEach((node, index) => {
+            const length = index === nodes.length - 1 ? value.length - offset : Math.min(originalLengths[index], Math.max(0, value.length - offset));
+            const part = value.slice(offset, offset + length);
+            node.textContent = part;
+            if (part.startsWith(" ") || part.endsWith(" ")) node.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+            else node.removeAttributeNS("http://www.w3.org/XML/1998/namespace", "space");
+            offset += length;
+          });
         };
         paragraphs.forEach((paragraph, index) => setParagraphText(paragraph, lines[index] ?? ""));
         if (lines.length > paragraphs.length) {
