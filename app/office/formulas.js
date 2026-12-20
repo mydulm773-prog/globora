@@ -1,18 +1,16 @@
-export type FormulaGrid = Record<string, string>;
-
-export function evaluateCell(grid: Record<string, string>, address: string, depth = 0): string => {
+export function evaluateCell(grid, address, depth = 0) {
     const raw = grid[address] ?? "";
     if (!raw.startsWith("=")) return raw;
     if (depth > 12) return "#CIRCULAR!";
 
     const expression = raw.slice(1).trim().toUpperCase();
     const cellValue = (token: string): number => {
-      const value = /^[A-H]\\d+$/.test(token) ? evaluateCell(token, depth + 1) : token;
+      const value = /^[A-H]\d+$/.test(token) ? evaluateCell(grid, token, depth + 1) : token;
       if (value === "") return 0;
       const number = Number(value);
       return Number.isFinite(number) ? number : Number.NaN;
     };
-    const range = expression.match(/^(SUM|AVERAGE|COUNT|COUNTA|MIN|MAX|PRODUCT)\\(([A-H]\\d+):([A-H]\\d+)\\)$/);
+    const range = expression.match(/^(SUM|AVERAGE|COUNT|COUNTA|MIN|MAX|PRODUCT)\(([A-H]\d+):([A-H]\d+)\)$/);
     if (range) {
       const [, fn, first, last] = range;
       const startRow = Math.min(Number(first.slice(1)), Number(last.slice(1)));
@@ -43,7 +41,7 @@ export function evaluateCell(grid: Record<string, string>, address: string, dept
       return String(numbers.reduce((a, b) => a * b, 1));
     }
 
-    const round = expression.match(/^ROUND\\(([^,]+),\\s*(-?\\d+)\\)$/);
+    const round = expression.match(/^ROUND\(([^,]+),\s*(-?\d+)\)$/);
     if (round) {
       const number = cellValue(round[1].trim());
       const digits = Math.max(-10, Math.min(10, Number(round[2])));
@@ -51,7 +49,7 @@ export function evaluateCell(grid: Record<string, string>, address: string, dept
       const factor = 10 ** digits;
       return String(Math.round((number + Number.EPSILON) * factor) / factor);
     }
-    const unary = expression.match(/^(ABS|SQRT)\\(([^)]+)\\)$/);
+    const unary = expression.match(/^(ABS|SQRT)\(([^)]+)\)$/);
     if (unary) {
       const number = cellValue(unary[2].trim());
       if (!Number.isFinite(number)) return "#VALUE!";
@@ -59,7 +57,7 @@ export function evaluateCell(grid: Record<string, string>, address: string, dept
       return String(unary[1] === "ABS" ? Math.abs(number) : Math.sqrt(number));
     }
 
-    const arithmetic = expression.match(/^([A-H]\\d+|-?\\d+(?:\\.\\d+)?|\\.[0-9]+)\\s*([+*\\-/^])\\s*([A-H]\\d+|-?\\d+(?:\\.\\d+)?|\\.[0-9]+)$/);
+    const arithmetic = expression.match(/^([A-H]\d+|-?\d+(?:\.\d+)?|\.[0-9]+)\s*([+*\-/^])\s*([A-H]\d+|-?\d+(?:\.\d+)?|\.[0-9]+)$/);
     if (arithmetic) {
       const a = cellValue(arithmetic[1]), b = cellValue(arithmetic[3]);
       if (!Number.isFinite(a) || !Number.isFinite(b)) return "#VALUE!";
@@ -70,4 +68,4 @@ export function evaluateCell(grid: Record<string, string>, address: string, dept
       return b === 0 ? "#DIV/0!" : String(a / b);
     }
     return "#FORMULA!";
-};
+}
