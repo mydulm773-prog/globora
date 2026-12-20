@@ -6,6 +6,7 @@ import { getStoredFileName, isSafeBackupPath, validateBackupSnapshot } from "./b
 
 type DriveFile = { name: string; id?: string | null; metadata?: { size?: number; mimetype?: string } | null; created_at?: string | null };
 type BackupRecord = { id: string; storage_path: string; file_size_bytes: number; created_at: string; checksum_sha256: string };
+type AutoBackupRecord = { id: string; created_at: string; checksum_sha256: string };
 type OfficeFile = { module: string; name: string; content: Record<string, unknown>; created_at?: string; updated_at?: string };
 type BackupBinaryFile = { name: string; originalName: string; contentType: string; base64: string; size: number };
 type BackupSnapshot = { app: string; schemaVersion: number; userId: string; createdAt: string; files: OfficeFile[]; binaryFiles: BackupBinaryFile[] };
@@ -41,13 +42,15 @@ export default function OfficeDrive() {
   const activeUserRef = useRef<string | null>(null);
   const [files, setFiles] = useState<DriveFile[]>([]);
   const [backups, setBackups] = useState<BackupRecord[]>([]);
+  const [autoBackups, setAutoBackups] = useState<AutoBackupRecord[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Checking account…");
 
   const refresh = useCallback(async (uid: string) => {
-    const [driveResult, backupResult] = await Promise.all([
+    const [driveResult, backupResult, autoResult] = await Promise.all([
       supabase.storage.from(DRIVE_BUCKET).list(uid, { limit: 200, sortBy: { column: "created_at", order: "desc" } }),
-      supabase.from("user_backup_records").select("id,storage_path,file_size_bytes,created_at,checksum_sha256").eq("user_id", uid).order("created_at", { ascending: false }).limit(30)
+      supabase.from("user_backup_records").select("id,storage_path,file_size_bytes,created_at,checksum_sha256").eq("user_id", uid).order("created_at", { ascending: false }).limit(30),
+      supabase.from("globora_office_auto_backups").select("id,created_at,checksum_sha256").eq("user_id", uid).order("created_at", { ascending: false }).limit(30)
     ]);
     if (activeUserRef.current !== uid) return;
     if (driveResult.error) setMessage("Cloud file list failed: " + driveResult.error.message);
@@ -56,6 +59,8 @@ export default function OfficeDrive() {
       setBackups([]);
       setMessage("Backup history failed: " + backupResult.error.message);
     } else setBackups((backupResult.data ?? []) as BackupRecord[]);
+    if (autoResult.error) setAutoBackups([]);
+    else setAutoBackups((autoResult.data ?? []) as AutoBackupRecord[]);
     if (!driveResult.error && !backupResult.error) {
       setMessage("GLOBORA Cloud · " + (driveResult.data ?? []).filter(item => item.id !== null).length + " files · " + (backupResult.data ?? []).length + " backups");
     }
@@ -72,12 +77,14 @@ export default function OfficeDrive() {
       else {
         setFiles([]);
         setBackups([]);
+        setAutoBackups([]);
         setMessage("Sign in to use private Cloud Drive and Backup.");
       }
     });
     void supabase.auth.getUser().then(({ data, error }) => {
       if (!alive) return;
       const uid = data.user?.id ?? null;
+      activeUserRef.current = uid;
       setUserId(uid);
       if (uid) void refresh(uid);
       else setMessage(error ? "Account check failed: " + error.message : "Sign in to use private Cloud Drive and Backup.");
@@ -173,6 +180,23 @@ export default function OfficeDrive() {
       throw error;
     }
     return snapshot.files.length;
+  };
+
+  const restoreAutomaticBackup = async (backup: AutoBackupRecord) => {
+    if (!userId || busy) return;
+    if (!window.confirm("Restore this automatic structured-data snapshot? Current Office records will be replaced atomically. Binary Cloud Drive files are not included.")) return;
+    setBusy(true);
+    setMessage("Creating a safety backup and restoring the selected snapshot…");
+    try {
+      await createBackupForUser(userId);
+      const { error } = await supabase.rpc("globora_office_restore_auto_backup", { p_backup_id: backup.id });
+      if (error) throw error;
+      await refresh(userId);
+      setMessage("Automatic structured-data snapshot restored. A manual safety backup was created first.");
+    } catch (error) {
+      await refresh(userId);
+      setMessage("Automatic restore failed: " + errorMessage(error, "Unknown error."));
+    } finally { setBusy(false); }
   };
 
   const createBackup = async () => {
@@ -302,6 +326,12 @@ export default function OfficeDrive() {
       <p className="drive-status">Private to your signed-in account · Maximum backup size 20 MB · Last 30 backups shown. Restore creates a safety backup first.</p>
       {!backups.length ? <p>No cloud backups yet.</p> : <div className="database-table-wrap"><table><thead><tr><th>Created</th><th>Size</th><th>Actions</th></tr></thead><tbody>
         {backups.map(backup => <tr key={backup.id}><td>{new Date(backup.created_at).toLocaleString()}</td><td>{(Number(backup.file_size_bytes) / 1024).toFixed(1)} KB</td><td><button disabled={busy} onClick={() => void restoreBackup(backup)}>Restore</button> <button disabled={busy} onClick={() => void downloadBackup(backup)}>Download</button> <button disabled={busy} onClick={() => void deleteBackup(backup)}>Delete</button></td></tr>)}
+      </tbody></table></div>}
+    </div>
+    <div className="backup-panel">
+      <div className="drive-head"><div><h3>Automatic Daily Snapshots</h3><p>Structured Office records · 30-day retention · excludes binary Drive files</p></div></div>
+      {!autoBackups.length ? <p>No automatic snapshot has run yet. Scheduled daily at 02:00 Bangladesh time.</p> : <div className="database-table-wrap"><table><thead><tr><th>Created</th><th>SHA-256</th><th>Action</th></tr></thead><tbody>
+        {autoBackups.map(backup => <tr key={backup.id}><td>{new Date(backup.created_at).toLocaleString()}</td><td>{backup.checksum_sha256.slice(0,16)}…</td><td><button disabled={busy} onClick={() => void restoreAutomaticBackup(backup)}>Restore snapshot</button></td></tr>)}
       </tbody></table></div>}
     </div>
   </section>;

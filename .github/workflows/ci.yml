@@ -2,7 +2,7 @@ name: GLOBORA build check
 
 on:
   pull_request:
-    branches: [main, feat/globora-office-foundation]
+    branches: [main, feat/globora-office-foundation, feat/globora-office-real-file-workflows]
   push:
     branches: [main, feat/globora-office-foundation]
 
