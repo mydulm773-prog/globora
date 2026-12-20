@@ -93,10 +93,11 @@ export default function GLOBORAOfficePage() {
         }
       }
       if (fn === "COUNTA") return String(cells.filter(value => value.trim() !== "").length);
-      const numbers = cells.filter(value => value.trim() !== "").map((_, index) => {
+      const numbers = cells.flatMap((value, index) => {
+        if (value.trim() === "") return [];
         const row = startRow + Math.floor(index / (endColumn - startColumn + 1));
         const column = startColumn + index % (endColumn - startColumn + 1);
-        return cellValue(String.fromCharCode(column) + row);
+        return [cellValue(String.fromCharCode(column) + row)];
       });
       if (numbers.some(number => !Number.isFinite(number))) return "#VALUE!";
       if (fn === "COUNT") return String(numbers.length);
