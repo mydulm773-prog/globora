@@ -1,10 +1,10 @@
-export function evaluateCell(grid, address, depth = 0) {
+function evaluateCell(grid, address, depth = 0) {
     const raw = grid[address] ?? "";
     if (!raw.startsWith("=")) return raw;
     if (depth > 12) return "#CIRCULAR!";
 
     const expression = raw.slice(1).trim().toUpperCase();
-    const cellValue = (token: string): number => {
+    const cellValue = (token) => {
       const value = /^[A-H]\d+$/.test(token) ? evaluateCell(grid, token, depth + 1) : token;
       if (value === "") return 0;
       const number = Number(value);
@@ -17,7 +17,7 @@ export function evaluateCell(grid, address, depth = 0) {
       const endRow = Math.max(Number(first.slice(1)), Number(last.slice(1)));
       const startColumn = Math.min(first.charCodeAt(0), last.charCodeAt(0));
       const endColumn = Math.max(first.charCodeAt(0), last.charCodeAt(0));
-      const cells: string[] = [];
+      const cells = [];
       for (let row = startRow; row <= endRow; row++) {
         for (let column = startColumn; column <= endColumn; column++) {
           const key = String.fromCharCode(column) + row;
@@ -69,3 +69,5 @@ export function evaluateCell(grid, address, depth = 0) {
     }
     return "#FORMULA!";
 }
+
+module.exports = { evaluateCell };
