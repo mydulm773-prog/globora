@@ -165,7 +165,7 @@ export default function OfficeFormatExports({ name, writer, slides, onImportWrit
   return <div className="office-format-exports">
     <input ref={docxInput} hidden type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={busy} onChange={e => { void importDocx(e.target.files?.[0]); e.currentTarget.value = ""; }}/>
     <input ref={pptxInput} hidden type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy} onChange={e => { void importPptx(e.target.files?.[0]); e.currentTarget.value = ""; }}/>
-    <button type="button" disabled={busy || !onImportWriter} onClick={() => docxInput.current?.click()}>Import DOCX text</button>
+    <button type="button" disabled={busy || !onImportWriter} onClick={() => docxInput.current?.click()}>Import DOCX</button>
     <button type="button" disabled={busy || !onImportSlides} onClick={() => pptxInput.current?.click()}>Import PPTX text</button>
     <button type="button" disabled={busy} onClick={() => void exportDocx()}>{busy ? "Preparing…" : "Export DOCX"}</button>
     <button type="button" disabled={busy || slides.length === 0} onClick={() => void exportPptx()}>{busy ? "Preparing…" : "Export PPTX"}</button>
