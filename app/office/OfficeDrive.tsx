@@ -263,22 +263,14 @@ export default function OfficeDrive() {
         uploadedRestorePaths.push(path);
       }
       if (activeUserRef.current !== restoreUserId) throw new Error("The signed-in account changed before Office records could be restored.");
-      if (snapshot.files.length) {
-        const restored = snapshot.files.map(file => ({
-          user_id: restoreUserId,
-          module: file.module,
-          name: file.name,
-          content: file.content,
-          created_at: file.created_at ?? new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        }));
-        const { error: restoreError } = await supabase.from("globora_office_files")
-          .upsert(restored, { onConflict: "user_id,module" });
-        if (restoreError) throw restoreError;
-      }
+      if (activeUserRef.current !== restoreUserId) throw new Error("The signed-in account changed before Office records could be restored.");
+      const { data: restoredCount, error: restoreError } = await supabase.rpc("globora_office_restore_manual_snapshot", {
+        p_files: snapshot.files
+      });
+      if (restoreError) throw restoreError;
       recordsCommitted = true;
       await refresh(restoreUserId);
-      setMessage("Restore completed · " + snapshot.files.length + " modules restored. Your pre-restore safety backup is in history.");
+      setMessage("Restore completed · " + Number(restoredCount ?? 0) + " modules restored. Your pre-restore safety backup is in history.");
     } catch (error) {
       let rollbackMessage = "";
       if (!recordsCommitted && uploadedRestorePaths.length) {
