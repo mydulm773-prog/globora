@@ -57,6 +57,8 @@ export default function OfficeDrive() {
       setBackups([]);
       setMessage("Backup history failed: " + backupResult.error.message);
     } else setBackups((backupResult.data ?? []) as BackupRecord[]);
+    if (autoResult.error) setAutoBackups([]);
+    else setAutoBackups((autoResult.data ?? []) as AutoBackupRecord[]);
     if (!driveResult.error && !backupResult.error) {
       setMessage("GLOBORA Cloud · " + (driveResult.data ?? []).filter(item => item.id !== null).length + " files · " + (backupResult.data ?? []).length + " backups");
     }
