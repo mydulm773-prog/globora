@@ -79,11 +79,14 @@ export default function OfficeAccounting() {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError || !user) throw new Error("Sign in first.");
       const payload = { ...draft, description: draft.description.trim(), account_name: draft.account_name.trim(), amount };
-      const query = editingId
-        ? supabase.from("globora_office_accounting_transactions").update({ ...payload, updated_at: new Date().toISOString() }).eq("id", editingId).eq("user_id", user.id)
-        : supabase.from("globora_office_accounting_transactions").insert({ ...payload, user_id: user.id });
-      const { error } = await query;
-      if (error) throw error;
+      if (editingId) {
+        const { error } = await supabase.from("globora_office_accounting_transactions")
+          .update({ ...payload, updated_at: new Date().toISOString() }).eq("id", editingId).eq("user_id", user.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("globora_office_accounting_transactions").insert({ ...payload, user_id: user.id });
+        if (error) throw error;
+      }
       reset();
       await refresh();
       setMessage(editingId ? "Transaction updated." : "Transaction saved.");
