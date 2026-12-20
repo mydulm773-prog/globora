@@ -48,7 +48,8 @@ export default function OfficeDrive() {
   const refresh = useCallback(async (uid: string) => {
     const [driveResult, backupResult, autoResult] = await Promise.all([
       supabase.storage.from(DRIVE_BUCKET).list(uid, { limit: 200, sortBy: { column: "created_at", order: "desc" } }),
-      supabase.from("user_backup_records").select("id,storage_path,file_size_bytes,created_at,checksum_sha256").eq("user_id", uid).order("created_at", { ascending: false }).limit(30)
+      supabase.from("user_backup_records").select("id,storage_path,file_size_bytes,created_at,checksum_sha256").eq("user_id", uid).order("created_at", { ascending: false }).limit(30),
+      supabase.from("globora_office_auto_backups").select("id,created_at,checksum_sha256").eq("user_id", uid).order("created_at", { ascending: false }).limit(30)
     ]);
     if (activeUserRef.current !== uid) return;
     if (driveResult.error) setMessage("Cloud file list failed: " + driveResult.error.message);
@@ -323,6 +324,12 @@ export default function OfficeDrive() {
       <p className="drive-status">Private to your signed-in account · Maximum backup size 20 MB · Last 30 backups shown. Restore creates a safety backup first.</p>
       {!backups.length ? <p>No cloud backups yet.</p> : <div className="database-table-wrap"><table><thead><tr><th>Created</th><th>Size</th><th>Actions</th></tr></thead><tbody>
         {backups.map(backup => <tr key={backup.id}><td>{new Date(backup.created_at).toLocaleString()}</td><td>{(Number(backup.file_size_bytes) / 1024).toFixed(1)} KB</td><td><button disabled={busy} onClick={() => void restoreBackup(backup)}>Restore</button> <button disabled={busy} onClick={() => void downloadBackup(backup)}>Download</button> <button disabled={busy} onClick={() => void deleteBackup(backup)}>Delete</button></td></tr>)}
+      </tbody></table></div>}
+    </div>
+    <div className="backup-panel">
+      <div className="drive-head"><div><h3>Automatic Daily Snapshots</h3><p>Structured Office records · 30-day retention · excludes binary Drive files</p></div></div>
+      {!autoBackups.length ? <p>No automatic snapshot has run yet. Scheduled daily at 02:00 Bangladesh time.</p> : <div className="database-table-wrap"><table><thead><tr><th>Created</th><th>SHA-256</th><th>Action</th></tr></thead><tbody>
+        {autoBackups.map(backup => <tr key={backup.id}><td>{new Date(backup.created_at).toLocaleString()}</td><td>{backup.checksum_sha256.slice(0,16)}…</td><td><button disabled={busy} onClick={() => void restoreAutomaticBackup(backup)}>Restore snapshot</button></td></tr>)}
       </tbody></table></div>}
     </div>
   </section>;
