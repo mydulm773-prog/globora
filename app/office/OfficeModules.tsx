@@ -218,7 +218,7 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
       if (!content) return;
       if (savedName) setName(savedName);
       if (module === "Writer" && typeof content.text === "string") setWriter(content.text);
-      if (module === "Writer" && typeof content.docxTemplateBase64 === "string") setWriterDocxTemplate(content.docxTemplateBase64);
+      if (module === "Writer") setWriterDocxTemplate(typeof content.docxTemplateBase64 === "string" ? content.docxTemplateBase64 : null);
       if (module === "Slides" && Array.isArray(content.slides)) setSlides(content.slides as Slide[]);
       if (module === "Database" && Array.isArray(content.rows)) setRecords(content.rows as RecordRow[]);
       if (module === "Accounting" && Array.isArray(content.entries)) setAccounts(content.entries as AccountRow[]);
