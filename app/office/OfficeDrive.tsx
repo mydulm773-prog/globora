@@ -184,23 +184,6 @@ export default function OfficeDrive() {
 
   const restoreAutomaticBackup = async (backup: AutoBackupRecord) => {
     if (!userId || busy) return;
-    if (!window.confirm("Restore this automatic structured-data snapshot? It replaces your current Office records atomically. Cloud Drive binary files are not included in automatic snapshots.")) return;
-    setBusy(true);
-    setMessage("Verifying snapshot and creating a safety backup…");
-    try {
-      await createBackupForUser(userId);
-      const { error } = await supabase.rpc("globora_office_restore_auto_backup", { p_backup_id: backup.id });
-      if (error) throw error;
-      await refresh(userId);
-      setMessage("Automatic structured-data snapshot restored. Your manual pre-restore safety backup remains in Backup History.");
-    } catch (error) {
-      await refresh(userId);
-      setMessage("Automatic restore failed: " + errorMessage(error, "Unknown error."));
-    } finally { setBusy(false); }
-  };
-
-  const restoreAutomaticBackup = async (backup: AutoBackupRecord) => {
-    if (!userId || busy) return;
     if (!window.confirm("Restore this automatic structured-data snapshot? Current Office records will be replaced atomically. Binary Cloud Drive files are not included.")) return;
     setBusy(true);
     setMessage("Creating a safety backup and restoring the selected snapshot…");
