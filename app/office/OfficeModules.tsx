@@ -9,6 +9,7 @@ import OfficePdfEditor from "./OfficePdfEditor";
 import OfficeMail from "./OfficeMail";
 import OfficeDatabase from "./OfficeDatabase";
 import OfficeAccounting from "./OfficeAccounting";
+import OfficeJournal from "./OfficeJournal";
 import OfficeCalendar from "./OfficeCalendar";
 
 type Grid = Record<string, string>;
@@ -283,7 +284,7 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
       <section>{slides[activeSlide] && <><input aria-label="Slide title" value={slides[activeSlide].title} onChange={event => setSlides(value => value.map((slide, index) => index === activeSlide ? { ...slide, title: event.target.value } : slide))}/><textarea aria-label="Slide content" value={slides[activeSlide].body} onChange={event => setSlides(value => value.map((slide, index) => index === activeSlide ? { ...slide, body: event.target.value } : slide))}/><button disabled={slides.length <= 1} onClick={() => { setSlides(value => value.filter((_, index) => index !== activeSlide)); setActiveSlide(Math.max(0, activeSlide - 1)); }}>Delete slide</button></>}</section>
     </div>}
     {module === "Database" && <OfficeDatabase />}
-    {module === "Accounting" && <OfficeAccounting />}
+    {module === "Accounting" && <><OfficeAccounting /><OfficeJournal /></>}
     {module === "Forms" && <div className="database-workspace">
       <div className="database-actions"><span>{questions.length} form fields · Form structure editor</span><button onClick={() => setQuestions(value => [...value, { id: Date.now(), label: "New question", type: "text", required: false, options: "" }])}>+ Add question</button></div>
       <div className="database-table-wrap"><table><thead><tr><th>Question / Field label</th><th>Answer type</th><th>Required</th><th>Choices</th><th>Action</th></tr></thead><tbody>{questions.map(row => <tr key={row.id}><td><input aria-label="Question label" value={row.label} onChange={event => setQuestions(value => value.map(item => item.id === row.id ? {...item,label:event.target.value} : item))}/></td><td><select aria-label="Answer type" value={row.type} onChange={event => setQuestions(value => value.map(item => item.id === row.id ? {...item,type:event.target.value as FormQuestion["type"]} : item))}><option value="text">Text</option><option value="number">Number</option><option value="date">Date</option><option value="choice">Multiple choice</option></select></td><td><input aria-label="Required field" type="checkbox" checked={row.required} onChange={event => setQuestions(value => value.map(item => item.id === row.id ? {...item,required:event.target.checked} : item))}/></td><td><input aria-label="Choices" value={row.options} placeholder="Option A, Option B" onChange={event => setQuestions(value => value.map(item => item.id === row.id ? {...item,options:event.target.value} : item))}/></td><td><button onClick={() => setQuestions(value => value.filter(item => item.id !== row.id))}>Delete</button></td></tr>)}</tbody></table></div>
