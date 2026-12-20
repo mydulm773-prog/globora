@@ -157,5 +157,6 @@ begin
  get diagnostics n=row_count; return n;
 end $$;
 revoke all on function public.globora_office_queue_calendar_reminders() from public,anon,authenticated;
-select cron.schedule('globora-office-daily-backup','0 20 * * *',$$select public.globora_office_run_daily_backup();$$);
-select cron.schedule('globora-office-calendar-reminders','* * * * *',$$select public.globora_office_queue_calendar_reminders();$$);
+select cron.unschedule(jobid) from cron.job where jobname in ('globora-office-daily-backup','globora-office-calendar-reminders');
+select cron.schedule('globora-office-daily-backup','0 20 * * *',$select public.globora_office_run_daily_backup();$);
+select cron.schedule('globora-office-calendar-reminders','* * * * *',$select public.globora_office_queue_calendar_reminders();$);
