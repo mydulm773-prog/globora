@@ -131,7 +131,7 @@ export default function OfficeDrive() {
   };
 
   const restoreBackup = async (backup: BackupRecord) => {
-    if (!userId || !window.confirm("Restore this backup? Current Office files will be replaced by the saved snapshot. This cannot be undone.")) return;
+    if (!userId || !window.confirm("Restore this backup? Saved modules will overwrite matching current modules. Other modules will remain unchanged.")) return;
     setBusy(true); setMessage("Downloading and validating backup…");
     try {
       const { data: blob, error: downloadError } = await supabase.storage.from(BACKUP_BUCKET).download(backup.storage_path);
@@ -144,15 +144,14 @@ export default function OfficeDrive() {
       if (snapshot.files.some(file => !file || typeof file.module !== "string" || typeof file.name !== "string" || !file.content || typeof file.content !== "object")) {
         throw new Error("Backup contents are not valid. Nothing was changed.");
       }
-      const { error: deleteError } = await supabase.from("globora_office_files").delete().eq("user_id", userId);
-      if (deleteError) throw deleteError;
       if (snapshot.files.length) {
         const restored = snapshot.files.map(file => ({ ...file, user_id: userId, updated_at: new Date().toISOString() }));
-        const { error: insertError } = await supabase.from("globora_office_files").insert(restored);
-        if (insertError) throw insertError;
+        const { error: restoreError } = await supabase.from("globora_office_files")
+          .upsert(restored, { onConflict: "user_id,module" });
+        if (restoreError) throw restoreError;
       }
       await refresh(userId);
-      setMessage("Restore completed · " + snapshot.files.length + " Office files restored.");
+      setMessage("Restore completed · " + snapshot.files.length + " Office modules restored.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Restore failed."); }
     finally { setBusy(false); }
   };
