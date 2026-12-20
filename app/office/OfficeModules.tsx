@@ -110,8 +110,9 @@ export function OfficeSheetCloudSync({ name, grid, onLoad }: SheetSyncProps) {
   return <span className="office-cloud-state" title={status}>● {status}</span>;
 }
 
-type XlsxProps = { grid: Grid; name: string; onImport: (grid: Grid, name: string) => void };
-export function OfficeXlsxControls({ grid, name, onImport }: XlsxProps) {
+type WorkbookSheet = { name: string; grid: Grid };
+type XlsxProps = { grid: Grid; name: string; sheets: WorkbookSheet[]; onImport: (grid: Grid, name: string, sheets: WorkbookSheet[]) => void };
+export function OfficeXlsxControls({ grid, name, sheets, onImport }: XlsxProps) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const columnLabel = (index: number) => { let value = index + 1, label = ""; while (value) { const remainder = (value - 1) % 26; label = String.fromCharCode(65 + remainder) + label; value = Math.floor((value - 1) / 26); } return label; };
@@ -123,15 +124,15 @@ export function OfficeXlsxControls({ grid, name, onImport }: XlsxProps) {
     try {
       const XLSX = await loadXlsx();
       const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
-      const first = workbook.SheetNames[0];
-      if (!first) throw new Error("This workbook has no worksheets.");
-      const values = XLSX.utils.sheet_to_json(workbook.Sheets[first], { header: 1, raw: false, defval: "" });
-      const next: Grid = {};
-      values.forEach((line, row) => line.forEach((value, column) => {
-        next[columnLabel(column) + String(row + 1)] = String(value ?? "");
-      }));
-      onImport(next, file.name.replace(/\.xlsx?$/i, ""));
-      setMessage(`Imported worksheet: ${values.length} rows. The current editor displays the first 200 rows and 26 columns.`);
+      if (!workbook.SheetNames.length) throw new Error("This workbook has no worksheets.");
+      const importedSheets = workbook.SheetNames.map(sheetName => {
+        const values = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, raw: false, defval: "" });
+        const next: Grid = {};
+        values.forEach((line, row) => line.forEach((value, column) => { next[columnLabel(column) + String(row + 1)] = String(value ?? ""); }));
+        return { name: sheetName, grid: next };
+      });
+      onImport(importedSheets[0].grid, file.name.replace(/\\.xlsx?$/i, ""), importedSheets);
+      setMessage(`Imported ${importedSheets.length} worksheets. Switch tabs to edit each sheet; all sheets are retained on export.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Excel import failed."); }
     finally { setBusy(false); }
   };
@@ -139,15 +140,19 @@ export function OfficeXlsxControls({ grid, name, onImport }: XlsxProps) {
     setBusy(true); setMessage("");
     try {
       const XLSX = await loadXlsx();
-      const addresses = Object.keys(grid).map(address => ({ address, match: /^([A-Z]+)(\d+)$/.exec(address) })).filter(item => item.match);
-      const maxRow = Math.max(1, ...addresses.map(item => Number(item.match![2])));
-      const columnNumber = (letters: string) => [...letters].reduce((sum, char) => sum * 26 + char.charCodeAt(0) - 64, 0);
-      const maxColumn = Math.max(1, ...addresses.map(item => columnNumber(item.match![1])));
-      const values = Array.from({ length: maxRow }, (_, row) => Array.from({ length: maxColumn }, (_, column) => grid[`${columnLabel(column)}${row + 1}`] ?? ""));
       const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(values), "Sheet1");
-      XLSX.writeFile(workbook, (name.replace(/[^\w-]+/g, "-") || "workbook") + ".xlsx");
-      setMessage(`Excel file exported (${maxRow} rows × ${maxColumn} columns).`);
+      const exportSheets = sheets.length ? sheets : [{ name: "Sheet1", grid }];
+      const columnNumber = (letters: string) => [...letters].reduce((sum, char) => sum * 26 + char.charCodeAt(0) - 64, 0);
+      exportSheets.forEach((sheet, index) => {
+        const source = index === 0 ? grid : sheet.grid;
+        const cells = Object.keys(source).map(address => ({ address, match: /^([A-Z]+)(\\d+)$/.exec(address) })).filter(item => item.match);
+        const rowCount = Math.max(1, ...cells.map(item => Number(item.match![2])));
+        const colCount = Math.max(1, ...cells.map(item => columnNumber(item.match![1])));
+        const data = Array.from({ length: rowCount }, (_, row) => Array.from({ length: colCount }, (_, col) => source[`${columnLabel(col)}${row + 1}`] ?? ""));
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(data), (sheet.name || `Sheet${index + 1}`).slice(0, 31));
+      });
+      XLSX.writeFile(workbook, (name.replace(/[^\\w-]+/g, "-") || "workbook") + ".xlsx");
+      setMessage(`Excel file exported with ${exportSheets.length} editable worksheet(s).`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Excel export failed."); }
     finally { setBusy(false); }
   };
