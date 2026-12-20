@@ -26,6 +26,7 @@ const backupBucket = "globora-backups";
 const tag = "__globora-live-smoke-" + Date.now() + "-" + randomUUID();
 const drivePath = userId + "/" + tag + ".txt";
 const backupPath = userId + "/" + tag + ".globora-backup.json";
+const restoredDrivePath = userId + "/" + tag + "-restored.txt";
 const payload = Buffer.from("GLOBORA live backup round-trip " + tag, "utf8");
 const digest = value => createHash("sha256").update(value).digest("hex");
 const client = createClient(url, anonKey, {
@@ -36,6 +37,7 @@ const client = createClient(url, anonKey, {
 let restoreWasApplied = false;
 let primaryDriveUploadSucceeded = false;
 let backupUploadSucceeded = false;
+let restoredDriveUploadSucceeded = false;
 
 try {
   const { data: authData, error: authError } = await client.auth.getUser(accessToken);
@@ -149,6 +151,10 @@ try {
   if (restoreWasApplied) {
     const { error } = await client.rpc("globora_office_restore_manual_snapshot", { p_files: [] });
     if (error) console.error("CLEANUP WARNING: Could not clear the disposable test user's Office row:", error.message);
+  }
+  if (restoredDriveUploadSucceeded) {
+    const cleanupError = await cleanupUploadedRestorePaths(client.storage, driveBucket, [restoredDrivePath]);
+    if (cleanupError) console.error("CLEANUP WARNING: Could not remove the restored test Drive object:", cleanupError);
   }
   if (primaryDriveUploadSucceeded) {
     const cleanupError = await cleanupUploadedRestorePaths(client.storage, driveBucket, [drivePath]);
