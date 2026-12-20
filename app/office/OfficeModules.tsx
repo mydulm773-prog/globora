@@ -78,13 +78,13 @@ export function OfficeSheetCloudSync({ name, grid, sheets, onLoad }: SheetSyncPr
         } else {
           try {
             const local = localStorage.getItem(key);
-            if (local) { const parsed = JSON.parse(local) as { name?: string; grid?: Grid }; onLoadRef.current(parsed.grid ?? {}, parsed.name ?? "My first workbook", parsed.sheets ?? [{ name: "Sheet1", grid: parsed.grid ?? {} }]); }
+            if (local) { const parsed = JSON.parse(local) as { name?: string; grid?: Grid; sheets?: WorkbookSheet[] }; onLoadRef.current(parsed.grid ?? {}, parsed.name ?? "My first workbook", parsed.sheets ?? [{ name: "Sheet1", grid: parsed.grid ?? {} }]); }
           } catch { /* ignore malformed local draft */ }
         }
       } else {
         try {
           const local = localStorage.getItem(key);
-          if (local) { const parsed = JSON.parse(local) as { name?: string; grid?: Grid }; onLoadRef.current(parsed.grid ?? {}, parsed.name ?? "My first workbook"); }
+          if (local) { const parsed = JSON.parse(local) as { name?: string; grid?: Grid; sheets?: WorkbookSheet[] }; onLoadRef.current(parsed.grid ?? {}, parsed.name ?? "My first workbook"); }
         } catch { /* ignore malformed local draft */ }
       }
       if (!cancelled) { setLoaded(true); setStatus(userId ? "Cloud ready" : "Device draft"); }
