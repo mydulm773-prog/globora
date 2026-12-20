@@ -107,8 +107,8 @@ type XlsxProps = { grid: Grid; name: string; onImport: (grid: Grid, name: string
 export function OfficeXlsxControls({ grid, name, onImport }: XlsxProps) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const columns = "ABCDEFGH".split("");
-  const rows = Array.from({ length: 20 }, (_, index) => index + 1);
+  const columns = Array.from({ length: 26 }, (_, index) => String.fromCharCode(65 + index));
+  const rows = Array.from({ length: 200 }, (_, index) => index + 1);
   const importFile = async (file?: File) => {
     if (!file) return;
     setBusy(true); setMessage("");
@@ -119,11 +119,11 @@ export function OfficeXlsxControls({ grid, name, onImport }: XlsxProps) {
       if (!first) throw new Error("This workbook has no worksheets.");
       const values = XLSX.utils.sheet_to_json(workbook.Sheets[first], { header: 1, raw: false, defval: "" });
       const next: Grid = {};
-      values.slice(0, 20).forEach((line, row) => line.slice(0, 8).forEach((value, column) => {
+      values.forEach((line, row) => line.forEach((value, column) => {
         next[String.fromCharCode(65 + column) + String(row + 1)] = String(value ?? "");
       }));
       onImport(next, file.name.replace(/\.xlsx?$/i, ""));
-      setMessage("Imported first worksheet (up to 20 rows × 8 columns).");
+      setMessage(`Imported worksheet: ${values.length} rows. The current editor displays the first 200 rows and 26 columns.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Excel import failed."); }
     finally { setBusy(false); }
   };
@@ -131,11 +131,15 @@ export function OfficeXlsxControls({ grid, name, onImport }: XlsxProps) {
     setBusy(true); setMessage("");
     try {
       const XLSX = await loadXlsx();
-      const values = rows.map(row => columns.map(column => grid[column + String(row)] ?? ""));
+      const addresses = Object.keys(grid).map(address => ({ address, match: /^([A-Z]+)(\\d+)$/.exec(address) })).filter(item => item.match);
+      const maxRow = Math.max(1, ...addresses.map(item => Number(item.match![2])));
+      const columnNumber = (letters: string) => [...letters].reduce((sum, char) => sum * 26 + char.charCodeAt(0) - 64, 0);
+      const maxColumn = Math.max(1, ...addresses.map(item => columnNumber(item.match![1])));
+      const values = Array.from({ length: maxRow }, (_, row) => Array.from({ length: maxColumn }, (_, column) => grid[`${String.fromCharCode(65 + column)}${row + 1}`] ?? ""));
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(values), "Sheet1");
       XLSX.writeFile(workbook, (name.replace(/[^\w-]+/g, "-") || "workbook") + ".xlsx");
-      setMessage("Excel file exported.");
+      setMessage(`Excel file exported (${maxRow} rows × ${maxColumn} columns).`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Excel export failed."); }
     finally { setBusy(false); }
   };
