@@ -112,8 +112,8 @@ export function OfficeSheetCloudSync({ name, grid, sheets, onLoad }: SheetSyncPr
 }
 
 type WorkbookSheet = { name: string; grid: Grid };
-type XlsxProps = { grid: Grid; name: string; sheets: WorkbookSheet[]; onImport: (grid: Grid, name: string, sheets: WorkbookSheet[]) => void };
-export function OfficeXlsxControls({ grid, name, sheets, onImport }: XlsxProps) {
+type XlsxProps = { grid: Grid; name: string; sheets: WorkbookSheet[]; activeSheet: number; onImport: (grid: Grid, name: string, sheets: WorkbookSheet[]) => void };
+export function OfficeXlsxControls({ grid, name, sheets, activeSheet, onImport }: XlsxProps) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const columnLabel = (index: number) => { let value = index + 1, label = ""; while (value) { const remainder = (value - 1) % 26; label = String.fromCharCode(65 + remainder) + label; value = Math.floor((value - 1) / 26); } return label; };
@@ -145,7 +145,7 @@ export function OfficeXlsxControls({ grid, name, sheets, onImport }: XlsxProps) 
       const exportSheets = sheets.length ? sheets : [{ name: "Sheet1", grid }];
       const columnNumber = (letters: string) => [...letters].reduce((sum, char) => sum * 26 + char.charCodeAt(0) - 64, 0);
       exportSheets.forEach((sheet, index) => {
-        const source = index === 0 ? grid : sheet.grid;
+        const source = index === activeSheet ? grid : sheet.grid;
         const cells = Object.keys(source).map(address => ({ address, match: /^([A-Z]+)(\\d+)$/.exec(address) })).filter(item => item.match);
         const rowCount = Math.max(1, ...cells.map(item => Number(item.match![2])));
         const colCount = Math.max(1, ...cells.map(item => columnNumber(item.match![1])));
