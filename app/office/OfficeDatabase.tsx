@@ -96,7 +96,17 @@ export default function OfficeDatabase() {
     finally { setBusy(false); }
   };
 
-  const updateRow = async (id: string, column: string, value: unknown) => {
+  const editRow = (id: string, column: string, value: unknown) => {
+    setRows(items => items.map(row => row.id === id ? { ...row, row_data: { ...row.row_data, [column]: value } } : row));
+  };
+  const saveRow = async (id: string) => {
+    const current = rows.find(row => row.id === id);
+    if (!current) return;
+    const { error } = await supabase.from("globora_office_database_rows").update({ row_data: current.row_data, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) setMessage("Save failed: " + error.message);
+    else setMessage("Changes saved.");
+  };
+  const updateBoolean = async (id: string, column: string, value: boolean) => {
     const current = rows.find(row => row.id === id);
     if (!current) return;
     const next = { ...current.row_data, [column]: value };
@@ -166,8 +176,8 @@ export default function OfficeDatabase() {
       <div className="db-columns"><input value={columnName} onChange={event => setColumnName(event.target.value)} placeholder="New column name"/><button disabled={busy || !columnName.trim()} onClick={() => void addColumn()}>Add column</button></div>
       <div className="db-table-scroll"><table><thead><tr>{safeColumns(active.schema_json).map(column => <th key={column.name}>{column.name}</th>)}<th>Action</th></tr></thead><tbody>
         {shown.map(row => <tr key={row.id}>{safeColumns(active.schema_json).map(column => <td key={column.name}>{column.type === "boolean"
-          ? <input type="checkbox" checked={Boolean(row.row_data[column.name])} onChange={event => void updateRow(row.id, column.name, event.target.checked)}/>
-          : <input type={column.type === "number" ? "number" : column.type === "date" ? "date" : "text"} value={String(row.row_data[column.name] ?? "")} onChange={event => void updateRow(row.id, column.name, event.target.value)}/>}</td>)}<td><button disabled={busy} onClick={() => void deleteRow(row.id)}>Delete</button></td></tr>)}
+          ? <input type="checkbox" checked={Boolean(row.row_data[column.name])} onChange={event => void updateBoolean(row.id, column.name, event.target.checked)}/>
+          : <input type={column.type === "number" ? "number" : column.type === "date" ? "date" : "text"} value={String(row.row_data[column.name] ?? "")} onChange={event => editRow(row.id, column.name, event.target.value)} onBlur={() => void saveRow(row.id)}/>}</td>)}<td><button disabled={busy} onClick={() => void deleteRow(row.id)}>Delete</button></td></tr>)}
       </tbody></table></div>
     </> : <p>Create your first table to get started.</p>}
     <p role="status" aria-live="polite">{message}</p>
