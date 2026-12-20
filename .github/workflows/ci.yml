@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, feat/globora-office-foundation]
   push:
-    branches: [main]
+    branches: [main, feat/globora-office-foundation]
 
 permissions:
   contents: read
