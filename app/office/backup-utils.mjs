@@ -57,3 +57,17 @@ export function validateBackupSnapshot(snapshot, expectedUserId) {
   }
   return null;
 }
+
+/**
+ * Remove binary objects uploaded by an interrupted restore.
+ * Returns null on success, otherwise a safe error message for the UI.
+ */
+export async function cleanupUploadedRestorePaths(storage, bucket, paths) {
+  if (!Array.isArray(paths) || paths.length === 0) return null;
+  try {
+    const { error } = await storage.from(bucket).remove(paths);
+    return error ? (error.message || "Storage cleanup failed.") : null;
+  } catch (error) {
+    return error instanceof Error ? error.message : "Storage cleanup failed.";
+  }
+}
