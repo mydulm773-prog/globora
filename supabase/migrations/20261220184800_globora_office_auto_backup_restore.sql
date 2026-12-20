@@ -47,7 +47,7 @@ begin
   end if;
 
   for v_array in select value from jsonb_each(v_snapshot) where jsonb_typeof(value)='array' loop
-    if exists(select 1 from jsonb_array_elements(v_array) item where item->>'user_id' is not null and (item->>'user_id')::uuid <> v_uid) then
+    if exists(select 1 from jsonb_array_elements(v_array) as x(item) where x.item->>'user_id' is not null and (x.item->>'user_id')::uuid <> v_uid) then
       raise exception 'Backup contains records owned by another account';
     end if;
   end loop;
