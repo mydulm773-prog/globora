@@ -9,6 +9,7 @@ import OfficePdfEditor from "./OfficePdfEditor";
 import OfficeMail from "./OfficeMail";
 import OfficeDatabase from "./OfficeDatabase";
 import OfficeAccounting from "./OfficeAccounting";
+import OfficeCalendar from "./OfficeCalendar";
 
 type Grid = Record<string, string>;
 type Slide = { id: number; title: string; body: string };
@@ -265,7 +266,7 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
     </div>}
 
 
-    {module === "Calendar" && <div className="database-workspace"><div className="database-actions"><span>{events.length} saved events</span><button onClick={() => setEvents(value => [...value, { id: Date.now(), date: new Date().toISOString().slice(0,10), time: "09:00", title: "New event", notes: "" }])}>+ Add event</button></div><div className="database-table-wrap"><table><thead><tr><th>Date</th><th>Time</th><th>Event</th><th>Notes</th><th>Action</th></tr></thead><tbody>{events.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).map(row=><tr key={row.id}><td><input type="date" value={row.date} onChange={e=>setEvents(v=>v.map(x=>x.id===row.id?{...x,date:e.target.value}:x))}/></td><td><input type="time" value={row.time} onChange={e=>setEvents(v=>v.map(x=>x.id===row.id?{...x,time:e.target.value}:x))}/></td><td><input value={row.title} onChange={e=>setEvents(v=>v.map(x=>x.id===row.id?{...x,title:e.target.value}:x))}/></td><td><input value={row.notes} onChange={e=>setEvents(v=>v.map(x=>x.id===row.id?{...x,notes:e.target.value}:x))}/></td><td><button onClick={()=>setEvents(v=>v.filter(x=>x.id!==row.id))}>Delete</button></td></tr>)}</tbody></table></div><button onClick={()=>{const lines=["Date,Time,Event,Notes",...events.map(e=>[e.date,e.time,e.title,e.notes].map(v=>'"'+v.replace(/"/g,'""')+'"').join(","))].join("\r\n");const url=URL.createObjectURL(new Blob([lines],{type:"text/csv"}));const a=document.createElement("a");a.href=url;a.download="globora-calendar.csv";a.click();URL.revokeObjectURL(url);}}>Export calendar CSV</button></div>}
+    {module === "Calendar" && <OfficeCalendar />}
     {module === "File Manager" && <OfficeDrive/>}
     {module === "PDF Studio" && <div className="writer-workspace"><OfficePdfEditor /></div>}
     {module === "Mail" && <OfficeMail />}
