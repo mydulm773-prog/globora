@@ -54,3 +54,13 @@ test("rejects unsafe paths and mismatched binary sizes", () => {
   assert.match(validateBackupSnapshot(unsafe, "user-123"), /unsafe/);
   assert.match(validateBackupSnapshot(wrongSize, "user-123"), /size/);
 });
+
+test("rejects a binary Drive file above the 50 MB per-file cap", () => {
+  const snapshot = { ...valid, binaryFiles: [{ name: "large.bin", originalName: "large.bin", contentType: "application/octet-stream", base64: "SGk=", size: 50 * 1024 * 1024 + 1 }] };
+  assert.match(validateBackupSnapshot(snapshot, "user-123"), /50 MB/);
+});
+
+test("rejects Windows-style traversal paths in binary backup entries", () => {
+  const snapshot = { ...valid, binaryFiles: [{ name: "..\\\\outside.bin", originalName: "outside.bin", contentType: "application/octet-stream", base64: "SGk=", size: 2 }] };
+  assert.match(validateBackupSnapshot(snapshot, "user-123"), /unsafe/);
+});
