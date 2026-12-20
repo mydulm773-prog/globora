@@ -38,7 +38,7 @@ export function validateBackupSnapshot(snapshot, expectedUserId) {
   }
   if (snapshot.binaryFiles !== undefined) {
     if (!Array.isArray(snapshot.binaryFiles)) return "Backup binary file list is invalid.";
-    if (snapshot.binaryFiles.length > 200) return "Backup contains too many binary files.";
+    if (snapshot.binaryFiles.length > 1000) return "Backup contains too many binary files.";
     let totalBytes = 0;
     const paths = new Set();
     for (const file of snapshot.binaryFiles) {
