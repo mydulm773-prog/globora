@@ -1,0 +1,53 @@
+name: GLOBORA Windows Desktop
+
+on:
+  pull_request:
+    branches: [main, feat/globora-office-foundation]
+  push:
+    branches: [main, feat/globora-office-foundation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install project dependencies
+        run: npm ci
+      - name: Run office tests
+        run: npm test
+      - name: Build standalone Next.js office
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-placeholder-key
+      - name: Prepare standalone static assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force .next/standalone/.next | Out-Null
+          if (Test-Path .next/static) {
+            Copy-Item .next/static .next/standalone/.next/static -Recurse -Force
+          }
+          if (Test-Path public) {
+            Copy-Item public .next/standalone/public -Recurse -Force
+          }
+      - name: Install Windows packaging tools
+        run: npm install --no-save --package-lock=false electron@35.7.5 electron-builder@26.0.12
+      - name: Create Windows x64 installer
+        run: npx electron-builder --win nsis --x64 --publish never --config electron-builder.yml
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: GLOBORA-Office-Windows-Installer
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 14
