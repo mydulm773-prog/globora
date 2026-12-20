@@ -106,6 +106,20 @@ try {
   assert.equal(downloadedSnapshot.userId, userId);
   assert.equal(downloadedSnapshot.binaryFiles[0].size, payload.length);
 
+  const binaryEntry = downloadedSnapshot.binaryFiles[0];
+  const restoredBinary = Buffer.from(binaryEntry.base64, "base64");
+  assert.equal(digest(restoredBinary), digest(payload), "Binary payload decoded from downloaded backup must match the source.");
+  const { error: restoredDriveUploadError } = await client.storage.from(driveBucket).upload(
+    restoredDrivePath,
+    new Blob([restoredBinary], { type: binaryEntry.contentType }),
+    { contentType: binaryEntry.contentType, upsert: false }
+  );
+  if (restoredDriveUploadError) throw restoredDriveUploadError;
+  restoredDriveUploadSucceeded = true;
+  const { data: restoredBinaryDownload, error: restoredBinaryDownloadError } = await client.storage.from(driveBucket).download(restoredDrivePath);
+  if (restoredBinaryDownloadError || !restoredBinaryDownload) throw restoredBinaryDownloadError ?? new Error("Restored Drive file could not be downloaded again.");
+  assert.equal(digest(Buffer.from(await restoredBinaryDownload.arrayBuffer())), digest(payload), "Restored binary file re-download checksum mismatch.");
+
   const { data: restoredCount, error: restoreError } = await client.rpc("globora_office_restore_manual_snapshot", {
     p_files: downloadedSnapshot.files
   });
@@ -120,8 +134,18 @@ try {
     .eq("module", "Writer")
     .maybeSingle();
   if (restoredRowError) throw restoredRowError;
-  assert.equal(restoredRow?.name, tag, "Restored Writer row was not found.");
-  assert.equal(restoredRow?.content?.text, "Live restore verification " + tag);
+  assert.equal(restoredRow?.name, tag + "-Writer", "Restored Writer row was not found.");
+  assert.equal(restoredRow?.content?.text, "Live restore verification Writer " + tag);
+  const { data: allRestoredRows, error: allRestoredRowsError } = await client
+    .from("globora_office_files")
+    .select("module")
+    .eq("user_id", userId);
+  if (allRestoredRowsError) throw allRestoredRowsError;
+  assert.equal(allRestoredRows?.length ?? 0, 10, "All ten module rows must be restored.");
+  assert.deepEqual(
+    new Set(allRestoredRows.map(row => row.module)),
+    new Set(["Sheets", "Writer", "Slides", "Database", "Accounting", "Forms", "Calendar", "PDF Studio", "File Manager", "Mail"])
+  );
 
   const { data: secondBackupDownload, error: secondBackupDownloadError } = await client.storage.from(backupBucket).download(backupPath);
   if (secondBackupDownloadError || !secondBackupDownload) throw secondBackupDownloadError ?? new Error("Post-restore backup re-download returned no file.");
@@ -154,6 +178,10 @@ try {
   if (restoreWasApplied) {
     const { error } = await client.rpc("globora_office_restore_manual_snapshot", { p_files: [] });
     if (error) console.error("CLEANUP WARNING: Could not clear the disposable test user's Office row:", error.message);
+  }
+  if (restoredDriveUploadSucceeded) {
+    const cleanupError = await cleanupUploadedRestorePaths(client.storage, driveBucket, [restoredDrivePath]);
+    if (cleanupError) console.error("CLEANUP WARNING: Could not remove the restored test Drive object:", cleanupError);
   }
   if (restoredDriveUploadSucceeded) {
     const cleanupError = await cleanupUploadedRestorePaths(client.storage, driveBucket, [restoredDrivePath]);
