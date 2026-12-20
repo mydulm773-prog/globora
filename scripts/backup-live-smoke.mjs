@@ -70,12 +70,15 @@ try {
     schemaVersion: 1,
     userId,
     createdAt,
-    files: [{
-      module: "Writer",
-      name: tag,
-      content: { text: "Live restore verification " + tag },
+    files: [
+      "Sheets", "Writer", "Slides", "Database", "Accounting",
+      "Forms", "Calendar", "PDF Studio", "File Manager", "Mail"
+    ].map(module => ({
+      module,
+      name: tag + "-" + module,
+      content: { text: "Live restore verification " + module + " " + tag },
       created_at: createdAt
-    }],
+    })),
     binaryFiles: [{
       name: tag + ".txt",
       originalName: "live-smoke.txt",
@@ -108,7 +111,7 @@ try {
   });
   if (restoreError) throw restoreError;
   restoreWasApplied = true;
-  assert.equal(Number(restoredCount), 1, "Restore RPC should insert exactly one test module.");
+  assert.equal(Number(restoredCount), 10, "Restore RPC should insert all ten supported Office modules.");
 
   const { data: restoredRow, error: restoredRowError } = await client
     .from("globora_office_files")
