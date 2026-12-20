@@ -6,6 +6,7 @@ import { getStoredFileName, isSafeBackupPath, validateBackupSnapshot } from "./b
 
 type DriveFile = { name: string; id?: string | null; metadata?: { size?: number; mimetype?: string } | null; created_at?: string | null };
 type BackupRecord = { id: string; storage_path: string; file_size_bytes: number; created_at: string; checksum_sha256: string };
+type AutoBackupRecord = { id: string; created_at: string; checksum_sha256: string };
 type OfficeFile = { module: string; name: string; content: Record<string, unknown>; created_at?: string; updated_at?: string };
 type BackupBinaryFile = { name: string; originalName: string; contentType: string; base64: string; size: number };
 type BackupSnapshot = { app: string; schemaVersion: number; userId: string; createdAt: string; files: OfficeFile[]; binaryFiles: BackupBinaryFile[] };
@@ -40,12 +41,12 @@ export default function OfficeDrive() {
   const [userId, setUserId] = useState<string | null>(null);
   const activeUserRef = useRef<string | null>(null);
   const [files, setFiles] = useState<DriveFile[]>([]);
-  const [backups, setBackups] = useState<BackupRecord[]>([]);
+  const [backups, setBackups] = useState<BackupRecord[]>([]);\n  const [autoBackups, setAutoBackups] = useState<AutoBackupRecord[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Checking account…");
 
   const refresh = useCallback(async (uid: string) => {
-    const [driveResult, backupResult] = await Promise.all([
+    const [driveResult, backupResult, autoResult] = await Promise.all([
       supabase.storage.from(DRIVE_BUCKET).list(uid, { limit: 200, sortBy: { column: "created_at", order: "desc" } }),
       supabase.from("user_backup_records").select("id,storage_path,file_size_bytes,created_at,checksum_sha256").eq("user_id", uid).order("created_at", { ascending: false }).limit(30)
     ]);
@@ -174,6 +175,23 @@ export default function OfficeDrive() {
       throw error;
     }
     return snapshot.files.length;
+  };
+
+  const restoreAutomaticBackup = async (backup: AutoBackupRecord) => {
+    if (!userId || busy) return;
+    if (!window.confirm("Restore this automatic structured-data snapshot? It replaces your current Office records atomically. Cloud Drive binary files are not included in automatic snapshots.")) return;
+    setBusy(true);
+    setMessage("Verifying snapshot and creating a safety backup…");
+    try {
+      await createBackupForUser(userId);
+      const { error } = await supabase.rpc("globora_office_restore_auto_backup", { p_backup_id: backup.id });
+      if (error) throw error;
+      await refresh(userId);
+      setMessage("Automatic structured-data snapshot restored. Your manual pre-restore safety backup remains in Backup History.");
+    } catch (error) {
+      await refresh(userId);
+      setMessage("Automatic restore failed: " + errorMessage(error, "Unknown error."));
+    } finally { setBusy(false); }
   };
 
   const createBackup = async () => {
