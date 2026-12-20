@@ -4,7 +4,7 @@ const ALLOWED_MODULES = new Set([
 ]);
 
 export function getStoredFileName(name) {
-  return String(name ?? "").replace(/^\\d+-[0-9a-f-]+-/i, "");
+  return String(name ?? "").replace(/^\d+-[0-9a-f-]+-/i, "");
 }
 
 export function isSafeBackupPath(path, userId) {
@@ -13,7 +13,7 @@ export function isSafeBackupPath(path, userId) {
   const filename = path.slice(userId.length + 1);
   return Boolean(filename) &&
     !filename.includes("/") &&
-    !filename.includes("\\\\") &&
+    !filename.includes("\\") &&
     !filename.includes("..") &&
     filename.endsWith(".globora-backup.json");
 }
