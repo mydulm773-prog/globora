@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getStoredFileName, isSafeBackupPath, validateBackupSnapshot } from "./backup-utils.mjs";
+import { cleanupUploadedRestorePaths, getStoredFileName, isSafeBackupPath, validateBackupSnapshot } from "./backup-utils.mjs";
 
 const valid = {
   app: "GLOBORA Office",
@@ -63,4 +63,21 @@ test("rejects a binary Drive file above the 50 MB per-file cap", () => {
 test("rejects Windows-style traversal paths in binary backup entries", () => {
   const snapshot = { ...valid, binaryFiles: [{ name: "..\\\\outside.bin", originalName: "outside.bin", contentType: "application/octet-stream", base64: "SGk=", size: 2 }] };
   assert.match(validateBackupSnapshot(snapshot, "user-123"), /unsafe/);
+});
+
+test("restore failure cleanup removes only the uploaded object paths", async () => {
+  let receivedBucket = "";
+  let receivedPaths = [];
+  const storage = { from(bucket) { receivedBucket = bucket; return { async remove(paths) { receivedPaths = paths; return { error: null }; } }; } };
+  assert.equal(await cleanupUploadedRestorePaths(storage, "globora-office-drive", ["user-123/restore-a.docx", "user-123/restore-b.pdf"]), null);
+  assert.equal(receivedBucket, "globora-office-drive");
+  assert.deepEqual(receivedPaths, ["user-123/restore-a.docx", "user-123/restore-b.pdf"]);
+});
+
+test("restore failure cleanup reports Storage errors and thrown failures", async () => {
+  const storageError = { from() { return { async remove() { return { error: { message: "injected storage failure" } }; } }; } };
+  const thrownError = { from() { return { async remove() { throw new Error("injected network failure"); } }; } };
+  assert.equal(await cleanupUploadedRestorePaths(storageError, "globora-office-drive", ["user-123/a"]), "injected storage failure");
+  assert.equal(await cleanupUploadedRestorePaths(thrownError, "globora-office-drive", ["user-123/a"]), "injected network failure");
+  assert.equal(await cleanupUploadedRestorePaths(storageError, "globora-office-drive", []), null);
 });
