@@ -8,6 +8,8 @@ type Slide = { id: number; title: string; body: string };
 type RecordRow = { id: number; name: string; value: string; notes: string };
 type AccountRow = { id: number; date: string; description: string; kind: "Income" | "Expense"; amount: string };
 type FormQuestion = { id: number; label: string; type: "text" | "number" | "date" | "choice"; required: boolean; options: string };
+type CalendarEvent = { id: number; date: string; time: string; title: string; notes: string };
+type FileRecord = { id: number; name: string; size: number; type: string; addedAt: string };
 type XlsxApi = {
   read: (data: ArrayBuffer, options: { type: string }) => { SheetNames: string[]; Sheets: Record<string, unknown> };
   utils: {
@@ -152,6 +154,10 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
   const [records, setRecords] = useState<RecordRow[]>([{ id: 1, name: "Example record", value: "100", notes: "Edit this record" }]);
   const [accounts, setAccounts] = useState<AccountRow[]>([{ id: 1, date: new Date().toISOString().slice(0,10), description: "Opening balance", kind: "Income", amount: "0" }]);
   const [questions, setQuestions] = useState<FormQuestion[]>([{ id: 1, label: "Full name", type: "text", required: true, options: "" }]);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [files, setFiles] = useState<FileRecord[]>([]);
+  const [pdfUrl, setPdfUrl] = useState("");
+  const [pdfName, setPdfName] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState("Checking account…");
 
@@ -174,6 +180,8 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
       if (module === "Database" && Array.isArray(content.rows)) setRecords(content.rows as RecordRow[]);
       if (module === "Accounting" && Array.isArray(content.entries)) setAccounts(content.entries as AccountRow[]);
       if (module === "Forms" && Array.isArray(content.questions)) setQuestions(content.questions as FormQuestion[]);
+      if (module === "Calendar" && Array.isArray(content.events)) setEvents(content.events as CalendarEvent[]);
+      if (module === "File Manager" && Array.isArray(content.files)) setFiles(content.files as FileRecord[]);
     };
     const load = async () => {
       if (userId) {
@@ -193,7 +201,7 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
     return () => { cancelled = true; };
   }, [module, userId]);
 
-  const content = module === "Writer" ? { text: writer } : module === "Slides" ? { slides } : module === "Database" ? { rows: records } : module === "Accounting" ? { entries: accounts } : { questions };
+  const content = module === "Writer" ? { text: writer } : module === "Slides" ? { slides } : module === "Database" ? { rows: records } : module === "Accounting" ? { entries: accounts } : module === "Forms" ? { questions } : module === "Calendar" ? { events } : module === "File Manager" ? { files } : {};
   useEffect(() => {
     if (!loaded) return;
     const key = "globora-office:" + module;
@@ -208,7 +216,7 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
       setStatus(error ? "Cloud save failed: " + error.message : "Saved to GLOBORA Cloud");
     }, 1100);
     return () => window.clearTimeout(timer);
-  }, [writer, slides, records, accounts, questions, name, module, userId, loaded]);
+  }, [writer, slides, records, accounts, questions, events, files, name, module, userId, loaded]);
 
   return <div className="office-modules">
     <div className="office-module-toolbar">
@@ -234,5 +242,10 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
       <div className="database-table-wrap"><table><thead><tr><th>Question / Field label</th><th>Answer type</th><th>Required</th><th>Choices</th><th>Action</th></tr></thead><tbody>{questions.map(row => <tr key={row.id}><td><input aria-label="Question label" value={row.label} onChange={event => setQuestions(value => value.map(item => item.id === row.id ? {...item,label:event.target.value} : item))}/></td><td><select aria-label="Answer type" value={row.type} onChange={event => setQuestions(value => value.map(item => item.id === row.id ? {...item,type:event.target.value as FormQuestion["type"]} : item))}><option value="text">Text</option><option value="number">Number</option><option value="date">Date</option><option value="choice">Multiple choice</option></select></td><td><input aria-label="Required field" type="checkbox" checked={row.required} onChange={event => setQuestions(value => value.map(item => item.id === row.id ? {...item,required:event.target.checked} : item))}/></td><td><input aria-label="Choices" value={row.options} placeholder="Option A, Option B" onChange={event => setQuestions(value => value.map(item => item.id === row.id ? {...item,options:event.target.value} : item))}/></td><td><button onClick={() => setQuestions(value => value.filter(item => item.id !== row.id))}>Delete</button></td></tr>)}</tbody></table></div>
     </div>}
 
+
+    {module === "Calendar" && <div className="database-workspace"><div className="database-actions"><span>{events.length} saved events</span><button onClick={() => setEvents(value => [...value, { id: Date.now(), date: new Date().toISOString().slice(0,10), time: "09:00", title: "New event", notes: "" }])}>+ Add event</button></div><div className="database-table-wrap"><table><thead><tr><th>Date</th><th>Time</th><th>Event</th><th>Notes</th><th>Action</th></tr></thead><tbody>{events.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).map(row=><tr key={row.id}><td><input type="date" value={row.date} onChange={e=>setEvents(v=>v.map(x=>x.id===row.id?{...x,date:e.target.value}:x))}/></td><td><input type="time" value={row.time} onChange={e=>setEvents(v=>v.map(x=>x.id===row.id?{...x,time:e.target.value}:x))}/></td><td><input value={row.title} onChange={e=>setEvents(v=>v.map(x=>x.id===row.id?{...x,title:e.target.value}:x))}/></td><td><input value={row.notes} onChange={e=>setEvents(v=>v.map(x=>x.id===row.id?{...x,notes:e.target.value}:x))}/></td><td><button onClick={()=>setEvents(v=>v.filter(x=>x.id!==row.id))}>Delete</button></td></tr>)}</tbody></table></div><button onClick={()=>{const lines=["Date,Time,Event,Notes",...events.map(e=>[e.date,e.time,e.title,e.notes].map(v=>'"'+v.replace(/"/g,'""')+'"').join(","))].join("\r\n");const url=URL.createObjectURL(new Blob([lines],{type:"text/csv"}));const a=document.createElement("a");a.href=url;a.download="globora-calendar.csv";a.click();URL.revokeObjectURL(url);}}>Export calendar CSV</button></div>}
+    {module === "File Manager" && <div className="database-workspace"><div className="database-actions"><span>{files.length} file records · details sync to workspace</span><label className="office-xlsx-button">Add files<input type="file" multiple hidden onChange={e=>{const selected=Array.from(e.target.files??[]);setFiles(v=>[...v,...selected.map(file=>({id:Date.now()+Math.random(),name:file.name,size:file.size,type:file.type,addedAt:new Date().toISOString()}))]);e.currentTarget.value="";}}/></label></div><div className="database-table-wrap"><table><thead><tr><th>File name</th><th>Type</th><th>Size</th><th>Added</th><th>Action</th></tr></thead><tbody>{files.map(file=><tr key={file.id}><td>{file.name}</td><td>{file.type||"Unknown"}</td><td>{(file.size/1024).toFixed(1)} KB</td><td>{new Date(file.addedAt).toLocaleDateString()}</td><td><button onClick={()=>setFiles(v=>v.filter(x=>x.id!==file.id))}>Remove</button></td></tr>)}</tbody></table></div><p>File details are saved. Select the original file again to open or upload its contents.</p></div>}
+    {module === "PDF Studio" && <div className="writer-workspace"><div className="writer-tools"><label className="office-xlsx-button">Open PDF<input type="file" accept="application/pdf,.pdf" hidden onChange={e=>{const file=e.target.files?.[0];if(file){if(pdfUrl)URL.revokeObjectURL(pdfUrl);setPdfUrl(URL.createObjectURL(file));setPdfName(file.name);}e.currentTarget.value="";}}/></label><button disabled={!pdfUrl} onClick={()=>{const frame=document.getElementById("globora-pdf-frame") as HTMLIFrameElement|null;frame?.contentWindow?.print();}}>Print PDF</button><button disabled={!pdfUrl} onClick={()=>{if(pdfUrl)window.open(pdfUrl,"_blank","noopener,noreferrer");}}>Open separately</button></div>{pdfUrl?<><p>{pdfName}</p><iframe id="globora-pdf-frame" title="PDF preview" src={pdfUrl} style={{width:"100%",height:"70vh",border:"1px solid #dce2ee",borderRadius:12}}/></>:<p>Select a PDF file to preview and print it. The selected PDF is not uploaded automatically.</p>}</div>}
+    {module === "Mail" && <div className="writer-workspace"><p>Compose an email using the email app configured on this device.</p><form onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);const to=String(data.get("to")||"");const subject=String(data.get("subject")||"");const body=String(data.get("body")||"");window.location.href="mailto:"+encodeURIComponent(to)+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);}}><input name="to" type="email" required placeholder="Recipient email" aria-label="Recipient email"/><input name="subject" placeholder="Subject" aria-label="Email subject"/><textarea name="body" placeholder="Write your message…" aria-label="Email message"/><button type="submit">Open email app</button></form><p>Inbox and server-side sending need a connected mail service.</p></div>}
   </div>;
 }
