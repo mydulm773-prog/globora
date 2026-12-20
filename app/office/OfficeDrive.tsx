@@ -197,6 +197,23 @@ export default function OfficeDrive() {
     } finally { setBusy(false); }
   };
 
+  const restoreAutomaticBackup = async (backup: AutoBackupRecord) => {
+    if (!userId || busy) return;
+    if (!window.confirm("Restore this automatic structured-data snapshot? Current Office records will be replaced atomically. Binary Cloud Drive files are not included.")) return;
+    setBusy(true);
+    setMessage("Creating a safety backup and restoring the selected snapshot…");
+    try {
+      await createBackupForUser(userId);
+      const { error } = await supabase.rpc("globora_office_restore_auto_backup", { p_backup_id: backup.id });
+      if (error) throw error;
+      await refresh(userId);
+      setMessage("Automatic structured-data snapshot restored. A manual safety backup was created first.");
+    } catch (error) {
+      await refresh(userId);
+      setMessage("Automatic restore failed: " + errorMessage(error, "Unknown error."));
+    } finally { setBusy(false); }
+  };
+
   const createBackup = async () => {
     if (!userId || busy) return;
     setBusy(true);
