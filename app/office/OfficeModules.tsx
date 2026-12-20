@@ -1,0 +1,223 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/lib/supabase";
+
+type Grid = Record<string, string>;
+type Slide = { id: number; title: string; body: string };
+type RecordRow = { id: number; name: string; value: string; notes: string };
+type XlsxApi = {
+  read: (data: ArrayBuffer, options: { type: string }) => { SheetNames: string[]; Sheets: Record<string, unknown> };
+  utils: {
+    sheet_to_json: (sheet: unknown, options: Record<string, unknown>) => unknown[][];
+    aoa_to_sheet: (data: unknown[][]) => unknown;
+    book_new: () => unknown;
+    book_append_sheet: (book: unknown, sheet: unknown, name: string) => void;
+  };
+  writeFile: (book: unknown, filename: string) => void;
+};
+declare global { interface Window { XLSX?: XlsxApi } }
+
+let xlsxPromise: Promise<XlsxApi> | null = null;
+function loadXlsx(): Promise<XlsxApi> {
+  if (typeof window === "undefined") return Promise.reject(new Error("Excel support is available in the browser."));
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!xlsxPromise) {
+    xlsxPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+      script.async = true;
+      script.onload = () => window.XLSX ? resolve(window.XLSX) : reject(new Error("Excel engine failed to initialize."));
+      script.onerror = () => reject(new Error("Could not load the Excel engine. Check your internet connection."));
+      document.head.appendChild(script);
+    });
+  }
+  return xlsxPromise;
+}
+
+type SheetSyncProps = { name: string; grid: Grid; onLoad: (grid: Grid, name: string) => void };
+export function OfficeSheetCloudSync({ name, grid, onLoad }: SheetSyncProps) {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [status, setStatus] = useState("Checking account…");
+  const onLoadRef = useRef(onLoad);
+  onLoadRef.current = onLoad;
+
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.getUser().then(({ data }) => { if (alive) setUserId(data.user?.id ?? null); }).catch(() => { if (alive) setUserId(null); });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUserId(session?.user?.id ?? null));
+    return () => { alive = false; data.subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoaded(false);
+    const key = "globora-office:Sheets";
+    const load = async () => {
+      if (userId) {
+        const { data, error } = await supabase.from("globora_office_files").select("name,content").eq("user_id", userId).eq("module", "Sheets").maybeSingle();
+        if (cancelled) return;
+        if (error) setStatus("Cloud load failed: " + error.message);
+        else if (data?.content && typeof data.content === "object" && "grid" in data.content) {
+          onLoadRef.current((data.content as { grid: Grid }).grid, data.name || "My first workbook");
+        } else {
+          try {
+            const local = localStorage.getItem(key);
+            if (local) { const parsed = JSON.parse(local) as { name?: string; grid?: Grid }; onLoadRef.current(parsed.grid ?? {}, parsed.name ?? "My first workbook"); }
+          } catch { /* ignore malformed local draft */ }
+        }
+      } else {
+        try {
+          const local = localStorage.getItem(key);
+          if (local) { const parsed = JSON.parse(local) as { name?: string; grid?: Grid }; onLoadRef.current(parsed.grid ?? {}, parsed.name ?? "My first workbook"); }
+        } catch { /* ignore malformed local draft */ }
+      }
+      if (!cancelled) { setLoaded(true); setStatus(userId ? "Cloud ready" : "Device draft"); }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [userId]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    try { localStorage.setItem("globora-office:Sheets", JSON.stringify({ name, grid })); } catch { /* storage can be disabled */ }
+    const timer = window.setTimeout(async () => {
+      if (!userId) { setStatus("Saved on this device · Sign in for cloud sync"); return; }
+      setStatus("Saving to cloud…");
+      const { error } = await supabase.from("globora_office_files").upsert(
+        { user_id: userId, module: "Sheets", name, content: { grid }, updated_at: new Date().toISOString() },
+        { onConflict: "user_id,module" }
+      );
+      setStatus(error ? "Cloud save failed: " + error.message : "Saved to GLOBORA Cloud");
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [grid, name, userId, loaded]);
+
+  return <span className="office-cloud-state" title={status}>● {status}</span>;
+}
+
+type XlsxProps = { grid: Grid; name: string; onImport: (grid: Grid, name: string) => void };
+export function OfficeXlsxControls({ grid, name, onImport }: XlsxProps) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const columns = "ABCDEFGH".split("");
+  const rows = Array.from({ length: 20 }, (_, index) => index + 1);
+  const importFile = async (file?: File) => {
+    if (!file) return;
+    setBusy(true); setMessage("");
+    try {
+      const XLSX = await loadXlsx();
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+      const first = workbook.SheetNames[0];
+      if (!first) throw new Error("This workbook has no worksheets.");
+      const values = XLSX.utils.sheet_to_json(workbook.Sheets[first], { header: 1, raw: false, defval: "" });
+      const next: Grid = {};
+      values.slice(0, 20).forEach((line, row) => line.slice(0, 8).forEach((value, column) => {
+        next[String.fromCharCode(65 + column) + String(row + 1)] = String(value ?? "");
+      }));
+      onImport(next, file.name.replace(/\.xlsx?$/i, ""));
+      setMessage("Imported first worksheet (up to 20 rows × 8 columns).");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Excel import failed."); }
+    finally { setBusy(false); }
+  };
+  const exportFile = async () => {
+    setBusy(true); setMessage("");
+    try {
+      const XLSX = await loadXlsx();
+      const values = rows.map(row => columns.map(column => grid[column + String(row)] ?? ""));
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(values), "Sheet1");
+      XLSX.writeFile(workbook, (name.replace(/[^\w-]+/g, "-") || "workbook") + ".xlsx");
+      setMessage("Excel file exported.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Excel export failed."); }
+    finally { setBusy(false); }
+  };
+  return <div className="office-xlsx-controls">
+    <label className="office-xlsx-button"><input type="file" accept=".xlsx,.xls" disabled={busy} onChange={event => { void importFile(event.target.files?.[0]); event.currentTarget.value = ""; }}/> {busy ? "Working…" : "Import XLSX"}</label>
+    <button type="button" className="office-xlsx-button" disabled={busy} onClick={() => void exportFile()}>Export XLSX</button>
+    {message && <span role="status">{message}</span>}
+  </div>;
+}
+
+type ModulesProps = { module: string; initialName: string };
+export function OfficeModules({ module, initialName }: ModulesProps) {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [name, setName] = useState(initialName);
+  const [writer, setWriter] = useState("Welcome to GLOBORA Writer\n\nStart writing your document here.");
+  const [slides, setSlides] = useState<Slide[]>([{ id: 1, title: "Welcome", body: "Create a presentation with GLOBORA Slides." }]);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [records, setRecords] = useState<RecordRow[]>([{ id: 1, name: "Example record", value: "100", notes: "Edit this record" }]);
+  const [loaded, setLoaded] = useState(false);
+  const [status, setStatus] = useState("Checking account…");
+
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.getUser().then(({ data }) => { if (alive) setUserId(data.user?.id ?? null); }).catch(() => { if (alive) setUserId(null); });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUserId(session?.user?.id ?? null));
+    return () => { alive = false; data.subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoaded(false);
+    const key = "globora-office:" + module;
+    const apply = (content: Record<string, unknown> | null, savedName?: string) => {
+      if (!content) return;
+      if (savedName) setName(savedName);
+      if (module === "Writer" && typeof content.text === "string") setWriter(content.text);
+      if (module === "Slides" && Array.isArray(content.slides)) setSlides(content.slides as Slide[]);
+      if (module === "Database" && Array.isArray(content.rows)) setRecords(content.rows as RecordRow[]);
+    };
+    const load = async () => {
+      if (userId) {
+        const { data, error } = await supabase.from("globora_office_files").select("name,content").eq("user_id", userId).eq("module", module).maybeSingle();
+        if (cancelled) return;
+        if (error) setStatus("Cloud load failed: " + error.message);
+        else if (data) apply(data.content as Record<string, unknown>, data.name);
+        else {
+          try { const cached = localStorage.getItem(key); if (cached) { const value = JSON.parse(cached) as { name?: string; content?: Record<string, unknown> }; apply(value.content ?? null, value.name); } } catch { /* ignore local draft errors */ }
+        }
+      } else {
+        try { const cached = localStorage.getItem(key); if (cached) { const value = JSON.parse(cached) as { name?: string; content?: Record<string, unknown> }; apply(value.content ?? null, value.name); } } catch { /* ignore local draft errors */ }
+      }
+      if (!cancelled) { setLoaded(true); setStatus(userId ? "Cloud ready" : "Device draft"); }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [module, userId]);
+
+  const content = module === "Writer" ? { text: writer } : module === "Slides" ? { slides } : { rows: records };
+  useEffect(() => {
+    if (!loaded) return;
+    const key = "globora-office:" + module;
+    try { localStorage.setItem(key, JSON.stringify({ name, content })); } catch { /* storage may be disabled */ }
+    const timer = window.setTimeout(async () => {
+      if (!userId) { setStatus("Saved on this device · Sign in for cloud sync"); return; }
+      setStatus("Saving to cloud…");
+      const { error } = await supabase.from("globora_office_files").upsert(
+        { user_id: userId, module, name, content, updated_at: new Date().toISOString() },
+        { onConflict: "user_id,module" }
+      );
+      setStatus(error ? "Cloud save failed: " + error.message : "Saved to GLOBORA Cloud");
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [writer, slides, records, name, module, userId, loaded]);
+
+  return <div className="office-modules">
+    <div className="office-module-toolbar">
+      <input aria-label="File name" value={name} onChange={event => setName(event.target.value)}/>
+      <span title={status}>● {status}</span>
+    </div>
+    {module === "Writer" && <div className="writer-workspace">
+      <div className="writer-tools"><button onClick={() => setWriter(value => value + "\n\n# Heading\n")}>Add heading</button><button onClick={() => setWriter(value => value + "\n• ")}>Bullet point</button><button onClick={() => setWriter(value => value + "\n\n")}>New paragraph</button></div>
+      <textarea aria-label="Writer document" value={writer} onChange={event => setWriter(event.target.value)} placeholder="Start writing…"/>
+      <small>{writer.length} characters · Autosaved</small>
+    </div>}
+    {module === "Slides" && <div className="slides-workspace">
+      <aside>{slides.map((slide, index) => <button key={slide.id} className={activeSlide === index ? "active" : ""} onClick={() => setActiveSlide(index)}>Slide {index + 1}<small>{slide.title || "Untitled"}</small></button>)}<button onClick={() => { setSlides(value => [...value, { id: Date.now(), title: "New slide", body: "Add your content" }]); setActiveSlide(slides.length); }}>+ Add slide</button></aside>
+      <section>{slides[activeSlide] && <><input aria-label="Slide title" value={slides[activeSlide].title} onChange={event => setSlides(value => value.map((slide, index) => index === activeSlide ? { ...slide, title: event.target.value } : slide))}/><textarea aria-label="Slide content" value={slides[activeSlide].body} onChange={event => setSlides(value => value.map((slide, index) => index === activeSlide ? { ...slide, body: event.target.value } : slide))}/><button disabled={slides.length <= 1} onClick={() => { setSlides(value => value.filter((_, index) => index !== activeSlide)); setActiveSlide(Math.max(0, activeSlide - 1)); }}>Delete slide</button></>}</section>
+    </div>}
+    {module === "Database" && <div className="database-workspace"><div className="database-actions"><span>{records.length} records</span><button onClick={() => setRecords(value => [...value, { id: Date.now(), name: "", value: "", notes: "" }])}>+ Add record</button></div><div className="database-table-wrap"><table><thead><tr><th>Name</th><th>Value</th><th>Notes</th><th>Action</th></tr></thead><tbody>{records.map(row => <tr key={row.id}><td><input aria-label="Record name" value={row.name} onChange={event => setRecords(value => value.map(item => item.id === row.id ? { ...item, name: event.target.value } : item))}/></td><td><input aria-label="Record value" value={row.value} onChange={event => setRecords(value => value.map(item => item.id === row.id ? { ...item, value: event.target.value } : item))}/></td><td><input aria-label="Record notes" value={row.notes} onChange={event => setRecords(value => value.map(item => item.id === row.id ? { ...item, notes: event.target.value } : item))}/></td><td><button onClick={() => setRecords(value => value.filter(item => item.id !== row.id))}>Delete</button></td></tr>)}</tbody></table></div></div>}
+  </div>;
+}
