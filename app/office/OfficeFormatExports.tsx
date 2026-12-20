@@ -9,7 +9,7 @@ declare global {
     docx?: { Document: new (args: Record<string, unknown>) => unknown; Packer: { toBlob: (doc: unknown) => Promise<Blob> }; Paragraph: new (args: Record<string, unknown>) => unknown; TextRun: new (args: Record<string, unknown>) => unknown };
     pptxgen?: new () => { layout: string; author: string; subject: string; title: string; addSlide: () => { background: { color: string }; addText: (text: string, opts: Record<string, unknown>) => void }; writeFile: (args: { fileName: string }) => Promise<void> };
     mammoth?: { extractRawText: (input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string }> };
-    JSZip?: { loadAsync: (input: ArrayBuffer) => Promise<{ files: Record<string, { async: (type: "string") => Promise<string>; dir: boolean }> }> };
+    JSZip?: { loadAsync: (input: ArrayBuffer) => Promise<{ files: Record<string, { async: (type: "string") => Promise<string>; dir: boolean }>; file: (path: string, data?: string) => unknown; generateAsync: (options: { type: "blob"; compression?: "DEFLATE" }) => Promise<Blob> }> };
   }
 }
 const loadScript = (src: string) => new Promise<void>((resolve, reject) => {
@@ -19,13 +19,16 @@ const loadScript = (src: string) => new Promise<void>((resolve, reject) => {
   script.onload = () => { script.dataset.loaded = "true"; resolve(); }; script.onerror = () => reject(new Error("Could not load document engine. Check your internet connection."));
   document.head.appendChild(script);
 });
+function toBase64(buffer: ArrayBuffer) { const bytes = new Uint8Array(buffer); let binary = ""; for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(binary); }
+function fromBase64(value: string) { const binary = atob(value); const bytes = new Uint8Array(binary.length); for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i); return bytes.buffer; }
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob); const anchor = document.createElement("a");
   anchor.href = url; anchor.download = filename; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export default function OfficeFormatExports({ name, writer, slides, onImportWriter, onImportSlides }: {
+export default function OfficeFormatExports({ name, writer, slides, onImportWriter, onImportSlides, originalDocxBase64 }: {
   name: string; writer: string; slides: SlideData[];
-  onImportWriter?: (text: string, filename: string) => void;
+  onImportWriter?: (text: string, filename: string, originalDocxBase64?: string) => void;
+  originalDocxBase64?: string | null;
   onImportSlides?: (slides: ImportSlide[], filename: string) => void;
 }) {
   const [busy, setBusy] = useState(false); const [message, setMessage] = useState("");
@@ -33,14 +36,19 @@ export default function OfficeFormatExports({ name, writer, slides, onImportWrit
   const base = (name.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-") || "GLOBORA-document");
   const importDocx = async (file?: File) => {
     if (!file || busy) return;
-    setBusy(true); setMessage("Reading DOCX text…");
+    setBusy(true); setMessage("Reading DOCX text and preserving original package…");
     try {
+      const sourceBuffer = await file.arrayBuffer();
+      await loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js");
+      if (!window.JSZip) throw new Error("DOCX package engine did not initialize.");
+      const packageZip = await window.JSZip.loadAsync(sourceBuffer);
+      if (!packageZip.files["word/document.xml"]) throw new Error("This file is not a valid Word DOCX document.");
       await loadScript("https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js");
       if (!window.mammoth) throw new Error("DOCX import engine did not initialize.");
-      const result = await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      const result = await window.mammoth.extractRawText({ arrayBuffer: sourceBuffer });
       if (!result.value.trim()) throw new Error("No readable text was found in this DOCX file.");
-      onImportWriter?.(result.value, file.name.replace(/\.docx$/i, ""));
-      setMessage("DOCX text imported. This editor currently imports text only; complex formatting, tables, images and layout are not preserved.");
+      onImportWriter?.(result.value, file.name.replace(/\.docx$/i, ""), toBase64(sourceBuffer));
+      setMessage("DOCX imported. Original DOCX package retained; supported paragraph edits will keep embedded media, tables, styles, headers, footers and layout parts.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "DOCX import failed."); }
     finally { setBusy(false); }
   };
@@ -73,12 +81,52 @@ export default function OfficeFormatExports({ name, writer, slides, onImportWrit
   const exportDocx = async () => {
     setBusy(true); setMessage("");
     try {
-      await loadScript("https://unpkg.com/docx@8.5.0/build/index.umd.js");
-      const api = window.docx; if (!api) throw new Error("DOCX engine did not initialize.");
-      const paragraphs = writer.split(/\r?\n/).map(line => new api.Paragraph({ children: [new api.TextRun({ text: line || " " })], spacing: { after: 120 } }));
-      const doc = new api.Document({ sections: [{ properties: {}, children: paragraphs }] });
-      downloadBlob(await api.Packer.toBlob(doc), base + ".docx");
-      setMessage("DOCX exported. Export uses GLOBORA's simple document layout.");
+      if (originalDocxBase64) {
+        await loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js");
+        if (!window.JSZip) throw new Error("DOCX package engine did not initialize.");
+        const archive = await window.JSZip.loadAsync(fromBase64(originalDocxBase64));
+        const entry = archive.files["word/document.xml"];
+        if (!entry) throw new Error("The retained DOCX package has no main document part.");
+        const xmlDocument = new DOMParser().parseFromString(await entry.async("string"), "application/xml");
+        if (xmlDocument.querySelector("parsererror")) throw new Error("The DOCX document XML is invalid; original file was not changed.");
+        const paragraphs = Array.from(xmlDocument.getElementsByTagName("w:p"));
+        const lines = writer.replace(/\r/g, "").split("\n");
+        const getTextNodes = (paragraph: Element) => Array.from(paragraph.getElementsByTagName("w:t"));
+        const setParagraphText = (paragraph: Element, value: string) => {
+          let nodes = getTextNodes(paragraph);
+          if (!nodes.length) {
+            const run = xmlDocument.createElementNS("http://schemas.openxmlformats.org/wordprocessingml/2006/main", "w:r");
+            const text = xmlDocument.createElementNS("http://schemas.openxmlformats.org/wordprocessingml/2006/main", "w:t");
+            run.appendChild(text); paragraph.appendChild(run); nodes = [text];
+          }
+          nodes[0].textContent = value;
+          if (value.startsWith(" ") || value.endsWith(" ")) nodes[0].setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+          else nodes[0].removeAttributeNS("http://www.w3.org/XML/1998/namespace", "space");
+          nodes.slice(1).forEach(node => { node.textContent = ""; });
+        };
+        paragraphs.forEach((paragraph, index) => setParagraphText(paragraph, lines[index] ?? ""));
+        if (lines.length > paragraphs.length) {
+          const body = xmlDocument.getElementsByTagName("w:body")[0];
+          const template = paragraphs[paragraphs.length - 1];
+          if (!body || !template) throw new Error("The DOCX contains no editable body paragraphs.");
+          for (let index = paragraphs.length; index < lines.length; index++) {
+            const added = template.cloneNode(true) as Element;
+            setParagraphText(added, lines[index]);
+            const sectionProperties = Array.from(body.children).find(child => child.tagName === "w:sectPr");
+            body.insertBefore(added, sectionProperties ?? null);
+          }
+        }
+        archive.file("word/document.xml", new XMLSerializer().serializeToString(xmlDocument));
+        downloadBlob(await archive.generateAsync({ type: "blob", compression: "DEFLATE" }), base + ".docx");
+        setMessage("Exported from the retained DOCX package. Images, tables, styles, headers, footers and other package parts are retained; paragraph text is updated.");
+      } else {
+        await loadScript("https://unpkg.com/docx@8.5.0/build/index.umd.js");
+        const api = window.docx; if (!api) throw new Error("DOCX engine did not initialize.");
+        const paragraphs = writer.split(/\r?\n/).map(line => new api.Paragraph({ children: [new api.TextRun({ text: line || " " })], spacing: { after: 120 } }));
+        const doc = new api.Document({ sections: [{ properties: {}, children: paragraphs }] });
+        downloadBlob(await api.Packer.toBlob(doc), base + ".docx");
+        setMessage("New DOCX exported with GLOBORA's standard layout. Import an existing DOCX first to retain its original package.");
+      }
     } catch (error) { setMessage(error instanceof Error ? error.message : "DOCX export failed."); } finally { setBusy(false); }
   };
   const exportPptx = async () => {
