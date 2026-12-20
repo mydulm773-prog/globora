@@ -45,6 +45,7 @@ export function OfficeSheetCloudSync({ name, grid, onLoad }: SheetSyncProps) {
   const [userId, setUserId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState("Checking account…");
+  const writerFileRef = useRef<HTMLInputElement>(null);
   const onLoadRef = useRef(onLoad);
   onLoadRef.current = onLoad;
 
@@ -225,9 +226,17 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
       <span title={status}>● {status}</span>
     </div>
     {module === "Writer" && <div className="writer-workspace">
-      <div className="writer-tools"><button onClick={() => setWriter(value => value + "\n\n# Heading\n")}>Add heading</button><button onClick={() => setWriter(value => value + "\n• ")}>Bullet point</button><button onClick={() => setWriter(value => value + "\n\n")}>New paragraph</button></div>
+      <div className="writer-tools">
+        <button onClick={() => setWriter(value => value + "\n\n# Heading\n")}>Add heading</button>
+        <button onClick={() => setWriter(value => value + "\n• ")}>Bullet point</button>
+        <button onClick={() => setWriter(value => value + "\n\n")}>New paragraph</button>
+        <button onClick={() => writerFileRef.current?.click()}>Import text</button>
+        <button onClick={() => { const blob = new Blob([writer], { type: "text/plain;charset=utf-8" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = (name.trim() || "GLOBORA-document") + ".txt"; a.click(); URL.revokeObjectURL(url); }}>Export TXT</button>
+        <button onClick={() => window.print()}>Print</button>
+        <input ref={writerFileRef} type="file" accept=".txt,text/plain,.md,text/markdown" hidden onChange={async event => { const file = event.target.files?.[0]; if (file) { setWriter(await file.text()); setName(file.name.replace(/\.(txt|md)$/i, "")); } event.currentTarget.value = ""; }}/>
+      </div>
       <textarea aria-label="Writer document" value={writer} onChange={event => setWriter(event.target.value)} placeholder="Start writing…"/>
-      <small>{writer.length} characters · Autosaved</small>
+      <small>{writer.length} characters · Autosaved locally and to cloud when signed in. TXT import/export available.</small>
     </div>}
     {module === "Slides" && <div className="slides-workspace">
       <aside>{slides.map((slide, index) => <button key={slide.id} className={activeSlide === index ? "active" : ""} onClick={() => setActiveSlide(index)}>Slide {index + 1}<small>{slide.title || "Untitled"}</small></button>)}<button onClick={() => { setSlides(value => [...value, { id: Date.now(), title: "New slide", body: "Add your content" }]); setActiveSlide(slides.length); }}>+ Add slide</button></aside>
