@@ -41,7 +41,8 @@ export default function OfficeDrive() {
   const [userId, setUserId] = useState<string | null>(null);
   const activeUserRef = useRef<string | null>(null);
   const [files, setFiles] = useState<DriveFile[]>([]);
-  const [backups, setBackups] = useState<BackupRecord[]>([]);\n  const [autoBackups, setAutoBackups] = useState<AutoBackupRecord[]>([]);
+  const [backups, setBackups] = useState<BackupRecord[]>([]);
+  const [autoBackups, setAutoBackups] = useState<AutoBackupRecord[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Checking account…");
 
@@ -76,6 +77,7 @@ export default function OfficeDrive() {
       else {
         setFiles([]);
         setBackups([]);
+        setAutoBackups([]);
         setMessage("Sign in to use private Cloud Drive and Backup.");
       }
     });
