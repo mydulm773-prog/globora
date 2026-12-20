@@ -7,9 +7,12 @@ if ! command -v pkg >/dev/null 2>&1; then
   exit 1
 fi
 
+# Keep the setup inside the repository from which this script was launched.
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
 pkg update -y
 pkg upgrade -y
-pkg install -y git nodejs-lts openjdk-17 python clang cmake make pkg-config zip unzip curl wget nano gh
+pkg install -y git nodejs-lts openjdk-21 python clang cmake make pkg-config zip unzip curl wget nano gh
 
 echo
 echo "Installed tool versions:"
@@ -21,21 +24,9 @@ python --version
 clang --version | head -n 1
 gh --version | head -n 1
 
+cd "$REPO_DIR"
 echo
-echo "Checking GLOBORA workspace..."
-if [ -d "$HOME/GLOBORA-WORK/globora/.git" ]; then
-  cd "$HOME/GLOBORA-WORK/globora"
-elif [ -d "$HOME/globora/.git" ]; then
-  cd "$HOME/globora"
-else
-  mkdir -p "$HOME/GLOBORA-WORK"
-  cd "$HOME/GLOBORA-WORK"
-  git clone https://github.com/mydulm773-prog/globora.git
-  cd globora
-fi
-
-echo
-echo "Installing JavaScript project dependencies..."
+echo "Installing GLOBORA Office dependencies in: $REPO_DIR"
 if [ -f package-lock.json ]; then
   npm ci
 else
@@ -47,6 +38,6 @@ echo "Checking project tests..."
 npm test
 
 echo
-echo "Setup finished. Run 'npm run dev' to start the web app locally."
+echo "Setup finished. Run 'npm run dev' from this directory to start the web app locally."
 echo "Android APK and Windows installer builds are handled by GitHub Actions."
 echo "Do not paste API keys, passwords, or signing secrets into chat or source files."
