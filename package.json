@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test app/office/formulas.test.mjs"
+    "test": "node --test app/office/formulas.test.mjs app/office/backup-utils.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
