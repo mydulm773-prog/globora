@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import OfficeDrive from "./OfficeDrive";
+import OfficeFormatExports from "./OfficeFormatExports";
 
 type Grid = Record<string, string>;
 type Slide = { id: number; title: string; body: string };
@@ -241,10 +242,12 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
         <button onClick={() => window.print()}>Print</button>
         <input ref={writerFileRef} type="file" accept=".txt,text/plain,.md,text/markdown" hidden onChange={async event => { const file = event.target.files?.[0]; if (file) { setWriter(await file.text()); setName(file.name.replace(/\.(txt|md)$/i, "")); } event.currentTarget.value = ""; }}/>
       </div>
+      <OfficeFormatExports name={name} writer={writer} slides={slides} />
       <textarea aria-label="Writer document" value={writer} onChange={event => setWriter(event.target.value)} placeholder="Start writing…"/>
       <small>{writer.length} characters · Autosaved locally and to cloud when signed in. TXT import/export available.</small>
     </div>}
     {module === "Slides" && <div className="slides-workspace">
+      <OfficeFormatExports name={name} writer={writer} slides={slides} />
       <aside>{slides.map((slide, index) => <button key={slide.id} className={activeSlide === index ? "active" : ""} onClick={() => setActiveSlide(index)}>Slide {index + 1}<small>{slide.title || "Untitled"}</small></button>)}<button onClick={() => { setSlides(value => [...value, { id: Date.now(), title: "New slide", body: "Add your content" }]); setActiveSlide(slides.length); }}>+ Add slide</button></aside>
       <section>{slides[activeSlide] && <><input aria-label="Slide title" value={slides[activeSlide].title} onChange={event => setSlides(value => value.map((slide, index) => index === activeSlide ? { ...slide, title: event.target.value } : slide))}/><textarea aria-label="Slide content" value={slides[activeSlide].body} onChange={event => setSlides(value => value.map((slide, index) => index === activeSlide ? { ...slide, body: event.target.value } : slide))}/><button disabled={slides.length <= 1} onClick={() => { setSlides(value => value.filter((_, index) => index !== activeSlide)); setActiveSlide(Math.max(0, activeSlide - 1)); }}>Delete slide</button></>}</section>
     </div>}
