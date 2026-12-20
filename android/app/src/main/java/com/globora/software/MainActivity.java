@@ -18,7 +18,6 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> fileChooserCallback;
     private static final int FILE_CHOOSER_REQUEST = 4102;
-    private static final String APP_HOST = Uri.parse(BuildConfig.GLOBORA_WEB_URL).getHost();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,15 +43,13 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if ("https".equalsIgnoreCase(uri.getScheme()) && APP_HOST.equalsIgnoreCase(uri.getHost())) {
+                // Keep every secure web destination inside GLOBORA's WebView.
+                // The Office site may redirect between Vercel deployment aliases;
+                // opening a different HTTPS host in Chrome breaks the app flow.
+                if ("https".equalsIgnoreCase(uri.getScheme())) {
                     return false;
                 }
-                if ("https".equalsIgnoreCase(uri.getScheme())) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                    } catch (ActivityNotFoundException ignored) { }
-                    return true;
-                }
+                // Do not hand arbitrary non-web schemes to external applications.
                 return true;
             }
         });
