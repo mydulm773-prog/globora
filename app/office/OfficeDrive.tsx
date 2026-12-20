@@ -7,7 +7,8 @@ import { getStoredFileName, isSafeBackupPath, validateBackupSnapshot } from "./b
 type DriveFile = { name: string; id?: string | null; metadata?: { size?: number; mimetype?: string } | null; created_at?: string | null };
 type BackupRecord = { id: string; storage_path: string; file_size_bytes: number; created_at: string; checksum_sha256: string };
 type OfficeFile = { module: string; name: string; content: Record<string, unknown>; created_at?: string; updated_at?: string };
-type BackupSnapshot = { app: string; schemaVersion: number; userId: string; createdAt: string; files: OfficeFile[] };
+type BackupBinaryFile = { name: string; originalName: string; contentType: string; base64: string; size: number };
+type BackupSnapshot = { app: string; schemaVersion: number; userId: string; createdAt: string; files: OfficeFile[]; binaryFiles: BackupBinaryFile[] };
 
 const DRIVE_BUCKET = "globora-office-drive";
 const BACKUP_BUCKET = "globora-backups";
@@ -127,12 +128,24 @@ export default function OfficeDrive() {
     const { data: rows, error: readError } = await supabase.from("globora_office_files")
       .select("module,name,content,created_at,updated_at").eq("user_id", uid);
     if (readError) throw readError;
+    const { data: driveItems, error: driveListError } = await supabase.storage.from(DRIVE_BUCKET).list(uid, { limit: 200 });
+    if (driveListError) throw driveListError;
+    const binaryFiles: BackupBinaryFile[] = [];
+    for (const item of (driveItems ?? []).filter(entry => entry.id !== null && entry.name && !entry.name.startsWith("."))) {
+      const { data: fileBlob, error: fileError } = await supabase.storage.from(DRIVE_BUCKET).download(uid + "/" + item.name);
+      if (fileError || !fileBlob) throw fileError ?? new Error("Could not read Drive file " + item.name);
+      const bytes = new Uint8Array(await fileBlob.arrayBuffer());
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      binaryFiles.push({ name: item.name, originalName: getStoredFileName(item.name), contentType: fileBlob.type || "application/octet-stream", base64: btoa(binary), size: fileBlob.size });
+    }
     const snapshot: BackupSnapshot = {
       app: "GLOBORA Office",
       schemaVersion: 1,
       userId: uid,
       createdAt: new Date().toISOString(),
-      files: (rows ?? []) as OfficeFile[]
+      files: (rows ?? []) as OfficeFile[],
+      binaryFiles
     };
     const validationError = validateBackupSnapshot(snapshot, uid);
     if (validationError) throw new Error(validationError);
@@ -199,6 +212,15 @@ export default function OfficeDrive() {
       const validationError = validateBackupSnapshot(parsed, userId);
       if (validationError) throw new Error(validationError);
       const snapshot = parsed as BackupSnapshot;
+      for (const file of snapshot.binaryFiles ?? []) {
+        const binary = atob(file.base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+        const safeName = file.originalName.replace(/[\\/]/g, "_").trim() || "restored-file";
+        const path = userId + "/" + Date.now() + "-" + crypto.randomUUID() + "-" + safeName;
+        const { error: fileRestoreError } = await supabase.storage.from(DRIVE_BUCKET).upload(path, new Blob([bytes], { type: file.contentType }), { upsert: false, contentType: file.contentType });
+        if (fileRestoreError) throw fileRestoreError;
+      }
       if (snapshot.files.length) {
         const restored = snapshot.files.map(file => ({
           user_id: userId,
@@ -274,7 +296,7 @@ export default function OfficeDrive() {
       {files.map(file => <tr key={file.name}><td>{getStoredFileName(file.name)}</td><td>{((file.metadata?.size ?? 0) / 1024).toFixed(1)} KB</td><td><button disabled={busy} onClick={() => void download(file)}>Download</button> <button disabled={busy} onClick={() => void remove(file)}>Delete</button></td></tr>)}
     </tbody></table></div> : <p>Your Cloud Drive is empty. Upload a document to begin.</p>}
     <div className="backup-panel">
-      <div className="drive-head"><div><h3>Cloud Backup & Restore</h3><p>Backup of GLOBORA Office workspace data</p></div>
+      <div className="drive-head"><div><h3>Cloud Backup & Restore</h3><p>Office workspace + Cloud Drive binary files (20 MB backup archive limit)</p></div>
         <button className="office-xlsx-button" disabled={!userId || busy} onClick={() => void createBackup()}>{busy ? "Working…" : "Back up now"}</button>
       </div>
       <p className="drive-status">Private to your signed-in account · Maximum backup size 20 MB · Last 30 backups shown. Restore creates a safety backup first.</p>
