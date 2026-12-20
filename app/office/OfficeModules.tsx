@@ -121,7 +121,7 @@ export function OfficeXlsxControls({ grid, name, onImport }: XlsxProps) {
       const values = XLSX.utils.sheet_to_json(workbook.Sheets[first], { header: 1, raw: false, defval: "" });
       const next: Grid = {};
       values.forEach((line, row) => line.forEach((value, column) => {
-        next[String.fromCharCode(65 + column) + String(row + 1)] = String(value ?? "");
+        next[columnLabel(column) + String(row + 1)] = String(value ?? "");
       }));
       onImport(next, file.name.replace(/\.xlsx?$/i, ""));
       setMessage(`Imported worksheet: ${values.length} rows. The current editor displays the first 200 rows and 26 columns.`);
