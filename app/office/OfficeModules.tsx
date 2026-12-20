@@ -190,6 +190,7 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
   const writerFileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(initialName);
   const [writer, setWriter] = useState("Welcome to GLOBORA Writer\n\nStart writing your document here.");
+  const [writerDocxTemplate, setWriterDocxTemplate] = useState<string | null>(null);
   const [slides, setSlides] = useState<Slide[]>([{ id: 1, title: "Welcome", body: "Create a presentation with GLOBORA Slides." }]);
   const [activeSlide, setActiveSlide] = useState(0);
   const [records, setRecords] = useState<RecordRow[]>([{ id: 1, name: "Example record", value: "100", notes: "Edit this record" }]);
@@ -217,6 +218,7 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
       if (!content) return;
       if (savedName) setName(savedName);
       if (module === "Writer" && typeof content.text === "string") setWriter(content.text);
+      if (module === "Writer") setWriterDocxTemplate(typeof content.docxTemplateBase64 === "string" ? content.docxTemplateBase64 : null);
       if (module === "Slides" && Array.isArray(content.slides)) setSlides(content.slides as Slide[]);
       if (module === "Database" && Array.isArray(content.rows)) setRecords(content.rows as RecordRow[]);
       if (module === "Accounting" && Array.isArray(content.entries)) setAccounts(content.entries as AccountRow[]);
@@ -242,7 +244,7 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
     return () => { cancelled = true; };
   }, [module, userId]);
 
-  const content = module === "Writer" ? { text: writer } : module === "Slides" ? { slides } : module === "Database" ? { rows: records } : module === "Accounting" ? { entries: accounts } : module === "Forms" ? { questions } : module === "Calendar" ? { events } : module === "File Manager" ? { files } : {};
+  const content = module === "Writer" ? { text: writer, docxTemplateBase64: writerDocxTemplate } : module === "Slides" ? { slides } : module === "Database" ? { rows: records } : module === "Accounting" ? { entries: accounts } : module === "Forms" ? { questions } : module === "Calendar" ? { events } : module === "File Manager" ? { files } : {};
   useEffect(() => {
     if (!loaded) return;
     const key = "globora-office:" + module;
@@ -257,7 +259,7 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
       setStatus(error ? "Cloud save failed: " + error.message : "Saved to GLOBORA Cloud");
     }, 1100);
     return () => window.clearTimeout(timer);
-  }, [writer, slides, records, accounts, questions, events, files, name, module, userId, loaded]);
+  }, [writer, writerDocxTemplate, slides, records, accounts, questions, events, files, name, module, userId, loaded]);
 
   return <div className="office-modules">
     <div className="office-module-toolbar">
@@ -274,7 +276,7 @@ export function OfficeModules({ module, initialName }: ModulesProps) {
         <button onClick={() => window.print()}>Print</button>
         <input ref={writerFileRef} type="file" accept=".txt,text/plain,.md,text/markdown" hidden onChange={async event => { const file = event.target.files?.[0]; if (file) { setWriter(await file.text()); setName(file.name.replace(/\.(txt|md)$/i, "")); } event.currentTarget.value = ""; }}/>
       </div>
-      <OfficeFormatExports name={name} writer={writer} slides={slides} onImportWriter={(text, filename) => { setWriter(text); setName(filename); }} onImportSlides={(items, filename) => { setSlides(items.map((item, index) => ({ id: Date.now() + index, title: item.title, body: item.body }))); setActiveSlide(0); setName(filename); }} />
+      <OfficeFormatExports name={name} writer={writer} slides={slides} originalDocxBase64={writerDocxTemplate} onImportWriter={(text, filename, originalDocxBase64) => { setWriter(text); setWriterDocxTemplate(originalDocxBase64 ?? null); setName(filename); }} onImportSlides={(items, filename) => { setSlides(items.map((item, index) => ({ id: Date.now() + index, title: item.title, body: item.body }))); setActiveSlide(0); setName(filename); }} />
       <textarea aria-label="Writer document" value={writer} onChange={event => setWriter(event.target.value)} placeholder="Start writing…"/>
       <small>{writer.length} characters · Autosaved locally and to cloud when signed in. TXT import/export available.</small>
     </div>}
