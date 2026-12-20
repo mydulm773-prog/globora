@@ -2,9 +2,9 @@ name: GLOBORA build check
 
 on:
   pull_request:
-    branches: [main, feat/globora-office-foundation, feat/globora-office-real-file-workflows]
+    branches: [main, feat/globora-office-foundation, feat/globora-office-real-file-workflows, feat/globora-writer-docx-preservation]
   push:
-    branches: [main, feat/globora-office-foundation, feat/globora-writer-docx-preservation]
+    branches: [main, feat/globora-office-foundation, feat/globora-writer-docx-preservation, feat/globora-office-restore-rollback]
 
 permissions:
   contents: read
