@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { OfficeModules, OfficeSheetCloudSync, OfficeXlsxControls } from "./OfficeModules";
 import formulaEngine from "./formulas";
+import { supabase } from "@/lib/supabase";
 const { evaluateCell } = formulaEngine;
 
 type Grid = Record<string, string>;
@@ -105,7 +106,7 @@ export default function GLOBORAOfficePage() {
         <div className="crumb">Workspace <span>/</span> <b>Overview</b></div>
         <label className="office-search"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search your files and apps"/><kbd>⌘ K</kbd></label>
         <button className="top-icon" aria-label="Help"><HelpCircle size={19}/></button><button className="top-icon notification" aria-label="Notifications"><Bell size={19}/><i/></button>
-        <button className="user-chip"><span>G</span><b>My workspace</b><ChevronDown size={14}/></button>
+        <button className="user-chip" onClick={() => { void supabase.auth.signOut(); }} title="Sign out"><span>G</span><b>Sign out</b><ChevronDown size={14}/></button>
       </header>
       <div className="office-content">
         <div className="welcome-row"><div><div className="eyebrow"><span/> YOUR PRODUCTIVITY SPACE</div><h1>Make room for great work.</h1><p>Everything you need to create, organize and get things done.</p></div><button className="new-file" onClick={() => { setActiveModule("Sheets"); setGrid({}); setName("Untitled workbook"); }}><FilePlus2 size={17}/> New file</button></div>
