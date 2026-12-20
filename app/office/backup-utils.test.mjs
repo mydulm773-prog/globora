@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getStoredFileName, isSafeBackupPath, validateBackupSnapshot } from "./backup-utils.mjs";
+import { cleanupUploadedRestorePaths, getStoredFileName, isSafeBackupPath, validateBackupSnapshot } from "./backup-utils.mjs";
 
 const valid = {
   app: "GLOBORA Office",
@@ -53,4 +53,42 @@ test("rejects unsafe paths and mismatched binary sizes", () => {
   const wrongSize = { ...valid, binaryFiles: [{ name: "safe.txt", originalName: "safe.txt", contentType: "text/plain", base64: "SGk=", size: 3 }] };
   assert.match(validateBackupSnapshot(unsafe, "user-123"), /unsafe/);
   assert.match(validateBackupSnapshot(wrongSize, "user-123"), /size/);
+});
+
+test("rejects a binary Drive file above the 50 MB per-file cap", () => {
+  const snapshot = { ...valid, binaryFiles: [{ name: "large.bin", originalName: "large.bin", contentType: "application/octet-stream", base64: "SGk=", size: 50 * 1024 * 1024 + 1 }] };
+  assert.match(validateBackupSnapshot(snapshot, "user-123"), /50 MB/);
+});
+
+test("rejects Windows-style traversal paths in binary backup entries", () => {
+  const snapshot = { ...valid, binaryFiles: [{ name: "..\\\\outside.bin", originalName: "outside.bin", contentType: "application/octet-stream", base64: "SGk=", size: 2 }] };
+  assert.match(validateBackupSnapshot(snapshot, "user-123"), /unsafe/);
+});
+
+test("restore failure cleanup removes only the uploaded object paths", async () => {
+  let receivedBucket = "";
+  let receivedPaths = [];
+  const storage = { from(bucket) { receivedBucket = bucket; return { async remove(paths) { receivedPaths = paths; return { error: null }; } }; } };
+  assert.equal(await cleanupUploadedRestorePaths(storage, "globora-office-drive", ["user-123/restore-a.docx", "user-123/restore-b.pdf"]), null);
+  assert.equal(receivedBucket, "globora-office-drive");
+  assert.deepEqual(receivedPaths, ["user-123/restore-a.docx", "user-123/restore-b.pdf"]);
+});
+
+test("restore failure cleanup reports Storage errors and thrown failures", async () => {
+  const storageError = { from() { return { async remove() { return { error: { message: "injected storage failure" } }; } }; } };
+  const thrownError = { from() { return { async remove() { throw new Error("injected network failure"); } }; } };
+  assert.equal(await cleanupUploadedRestorePaths(storageError, "globora-office-drive", ["user-123/a"]), "injected storage failure");
+  assert.equal(await cleanupUploadedRestorePaths(thrownError, "globora-office-drive", ["user-123/a"]), "injected network failure");
+  assert.equal(await cleanupUploadedRestorePaths(storageError, "globora-office-drive", []), null);
+});
+
+test("accepts paginated snapshots with more than 200 small Drive files", () => {
+  const binaryFiles = Array.from({ length: 201 }, (_, index) => ({
+    name: "1000-" + index + ".txt",
+    originalName: index + ".txt",
+    contentType: "text/plain",
+    base64: "QQ==",
+    size: 1
+  }));
+  assert.equal(validateBackupSnapshot({ ...valid, binaryFiles }, "user-123"), null);
 });

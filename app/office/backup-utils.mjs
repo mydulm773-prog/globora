@@ -38,7 +38,7 @@ export function validateBackupSnapshot(snapshot, expectedUserId) {
   }
   if (snapshot.binaryFiles !== undefined) {
     if (!Array.isArray(snapshot.binaryFiles)) return "Backup binary file list is invalid.";
-    if (snapshot.binaryFiles.length > 200) return "Backup contains too many binary files.";
+    if (snapshot.binaryFiles.length > 1000) return "Backup contains too many binary files.";
     let totalBytes = 0;
     const paths = new Set();
     for (const file of snapshot.binaryFiles) {
@@ -46,14 +46,28 @@ export function validateBackupSnapshot(snapshot, expectedUserId) {
           typeof file.contentType !== "string" || typeof file.base64 !== "string" || !Number.isInteger(file.size) || file.size < 0) {
         return "A binary backup entry is invalid.";
       }
-      if (file.name.includes("/") || file.name.includes("..") || paths.has(file.name)) return "A binary backup path is unsafe or duplicated.";
-      if (file.base64.length > 25_000_000 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(file.base64)) return "A binary backup payload is invalid.";
+      if (file.name.includes("/") || file.name.includes("\\") || file.name.includes("..") || paths.has(file.name)) return "A binary backup path is unsafe or duplicated.";
+      if (file.size > 50 * 1024 * 1024 || file.base64.length > 67_108_864 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(file.base64)) return "A binary backup payload is invalid or exceeds the 50 MB per-file limit.";
       const decodedSize = Math.floor(file.base64.length * 3 / 4) - (file.base64.endsWith("==") ? 2 : file.base64.endsWith("=") ? 1 : 0);
       if (decodedSize !== file.size) return "A binary backup file size is inconsistent.";
       totalBytes += file.size;
-      if (totalBytes > 18 * 1024 * 1024) return "Binary files exceed the safe backup payload limit.";
+      if (totalBytes > 70 * 1024 * 1024) return "Binary files exceed the 70 MB safe backup payload limit.";
       paths.add(file.name);
     }
   }
   return null;
+}
+
+/**
+ * Remove binary objects uploaded by an interrupted restore.
+ * Returns null on success, otherwise a safe error message for the UI.
+ */
+export async function cleanupUploadedRestorePaths(storage, bucket, paths) {
+  if (!Array.isArray(paths) || paths.length === 0) return null;
+  try {
+    const { error } = await storage.from(bucket).remove(paths);
+    return error ? (error.message || "Storage cleanup failed.") : null;
+  } catch (error) {
+    return error instanceof Error ? error.message : "Storage cleanup failed.";
+  }
 }
