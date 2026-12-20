@@ -16,6 +16,7 @@ type Grid = Record<string, string>;
 const columns = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
 const rows = Array.from({ length: 200 }, (_, i) => i + 1);
 const keyOf = (r: number, c: string) => `${c}${r}`;
+const columnLabel = (index: number) => { let value = index + 1, label = ""; while (value) { const remainder = (value - 1) % 26; label = String.fromCharCode(65 + remainder) + label; value = Math.floor((value - 1) / 26); } return label; };
 const modules = [
   { id: "Sheets", desc: "Spreadsheets & data", icon: FileSpreadsheet, tone: "blue", tag: "Popular" },
   { id: "Writer", desc: "Documents & notes", icon: FileText, tone: "violet" },
@@ -79,7 +80,7 @@ export default function GLOBORAOfficePage() {
   const importCsv = async (file?: File) => {
     if (!file) return;
     const parsed = parseCsv(await file.text()), next: Grid = {};
-    parsed.forEach((line, r) => line.forEach((value, c) => { if (c < 26) next[`${String.fromCharCode(65 + c)}${r + 1}`] = value; }));
+    parsed.forEach((line, r) => line.forEach((value, c) => { next[`${columnLabel(c)}${r + 1}`] = value; }));
     setGrid(next); setName(file.name.replace(/\.csv$/i, "")); setSelected("A1"); setFormula(next.A1 ?? "");
   };
 
