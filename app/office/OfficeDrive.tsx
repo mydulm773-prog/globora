@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { getStoredFileName, isSafeBackupPath, validateBackupSnapshot } from "./backup-utils.mjs";
 
@@ -37,6 +37,7 @@ function errorMessage(error: unknown, fallback: string) {
 
 export default function OfficeDrive() {
   const [userId, setUserId] = useState<string | null>(null);
+  const activeUserRef = useRef<string | null>(null);
   const [files, setFiles] = useState<DriveFile[]>([]);
   const [backups, setBackups] = useState<BackupRecord[]>([]);
   const [busy, setBusy] = useState(false);
@@ -47,6 +48,7 @@ export default function OfficeDrive() {
       supabase.storage.from(DRIVE_BUCKET).list(uid, { limit: 200, sortBy: { column: "created_at", order: "desc" } }),
       supabase.from("user_backup_records").select("id,storage_path,file_size_bytes,created_at,checksum_sha256").eq("user_id", uid).order("created_at", { ascending: false }).limit(30)
     ]);
+    if (activeUserRef.current !== uid) return;
     if (driveResult.error) setMessage("Cloud file list failed: " + driveResult.error.message);
     else setFiles((driveResult.data ?? []).filter(item => item.id !== null && item.name && !item.name.startsWith(".")) as DriveFile[]);
     if (backupResult.error) {
@@ -62,6 +64,8 @@ export default function OfficeDrive() {
     let alive = true;
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       const uid = session?.user?.id ?? null;
+      activeUserRef.current = uid;
+      activeUserRef.current = uid;
       setUserId(uid);
       if (uid) void refresh(uid);
       else {
