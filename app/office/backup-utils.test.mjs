@@ -41,3 +41,16 @@ test("strips the generated storage prefix from drive filenames", () => {
   assert.equal(getStoredFileName("1734680000000-123e4567-e89b-12d3-a456-426614174000-report.docx"), "report.docx");
   assert.equal(getStoredFileName("report.docx"), "report.docx");
 });
+
+
+test("accepts a well-formed binary Drive file in a backup", () => {
+  const snapshot = { ...valid, binaryFiles: [{ name: "123-report.pdf", originalName: "report.pdf", contentType: "application/pdf", base64: "SGk=", size: 2 }] };
+  assert.equal(validateBackupSnapshot(snapshot, "user-123"), null);
+});
+
+test("rejects unsafe paths and mismatched binary sizes", () => {
+  const unsafe = { ...valid, binaryFiles: [{ name: "../escape", originalName: "x", contentType: "text/plain", base64: "SGk=", size: 2 }] };
+  const wrongSize = { ...valid, binaryFiles: [{ name: "safe.txt", originalName: "safe.txt", contentType: "text/plain", base64: "SGk=", size: 3 }] };
+  assert.match(validateBackupSnapshot(unsafe, "user-123"), /unsafe/);
+  assert.match(validateBackupSnapshot(wrongSize, "user-123"), /size/);
+});
