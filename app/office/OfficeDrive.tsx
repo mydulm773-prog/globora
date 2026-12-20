@@ -225,29 +225,36 @@ export default function OfficeDrive() {
     if (!window.confirm("Restore this backup? A safety backup of your current Office data will be created first. Matching modules will then be replaced; modules not present in the backup will remain unchanged.")) return;
     setBusy(true);
     setMessage("Creating a safety backup before restore…");
+    const uploadedRestorePaths: string[] = [];
+    let recordsCommitted = false;
     try {
-      const safetyCount = await createBackupForUser(userId);
+      const restoreUserId = userId;
+      const safetyCount = await createBackupForUser(restoreUserId);
+      if (activeUserRef.current !== restoreUserId) throw new Error("The signed-in account changed during restore. No restore data was committed.");
       setMessage("Safety backup saved (" + safetyCount + " modules). Downloading selected backup…");
       const { data: blob, error: downloadError } = await supabase.storage.from(BACKUP_BUCKET).download(backup.storage_path);
       if (downloadError || !blob) throw downloadError ?? new Error("Backup file not found.");
       if (blob.size > MAX_BACKUP_BYTES || blob.size !== Number(backup.file_size_bytes)) throw new Error("Backup size does not match its saved record.");
       if (await sha256(blob) !== backup.checksum_sha256.toLowerCase()) throw new Error("Backup integrity check failed. No data was restored.");
       const parsed: unknown = JSON.parse(await blob.text());
-      const validationError = validateBackupSnapshot(parsed, userId);
+      const validationError = validateBackupSnapshot(parsed, restoreUserId);
       if (validationError) throw new Error(validationError);
       const snapshot = parsed as BackupSnapshot;
       for (const file of snapshot.binaryFiles ?? []) {
+        if (activeUserRef.current !== restoreUserId) throw new Error("The signed-in account changed during restore.");
         const binary = atob(file.base64);
         const bytes = new Uint8Array(binary.length);
         for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
         const safeName = file.originalName.replace(/[\\/]/g, "_").trim() || "restored-file";
-        const path = userId + "/" + Date.now() + "-" + crypto.randomUUID() + "-" + safeName;
+        const path = restoreUserId + "/" + Date.now() + "-" + crypto.randomUUID() + "-" + safeName;
         const { error: fileRestoreError } = await supabase.storage.from(DRIVE_BUCKET).upload(path, new Blob([bytes], { type: file.contentType }), { upsert: false, contentType: file.contentType });
         if (fileRestoreError) throw fileRestoreError;
+        uploadedRestorePaths.push(path);
       }
+      if (activeUserRef.current !== restoreUserId) throw new Error("The signed-in account changed before Office records could be restored.");
       if (snapshot.files.length) {
         const restored = snapshot.files.map(file => ({
-          user_id: userId,
+          user_id: restoreUserId,
           module: file.module,
           name: file.name,
           content: file.content,
@@ -258,11 +265,17 @@ export default function OfficeDrive() {
           .upsert(restored, { onConflict: "user_id,module" });
         if (restoreError) throw restoreError;
       }
-      await refresh(userId);
+      recordsCommitted = true;
+      await refresh(restoreUserId);
       setMessage("Restore completed · " + snapshot.files.length + " modules restored. Your pre-restore safety backup is in history.");
     } catch (error) {
-      await refresh(userId);
-      setMessage("Restore stopped: " + errorMessage(error, "Unknown error.") + " Your original files were not intentionally deleted.");
+      let rollbackMessage = "";
+      if (!recordsCommitted && uploadedRestorePaths.length) {
+        const { error: rollbackError } = await supabase.storage.from(DRIVE_BUCKET).remove(uploadedRestorePaths);
+        if (rollbackError) rollbackMessage = " Cleanup of partially restored Drive files also failed: " + errorMessage(rollbackError, "Unknown cleanup error.");
+      }
+      if (activeUserRef.current === userId) await refresh(userId);
+      setMessage("Restore stopped: " + errorMessage(error, "Unknown error.") + ". The pre-restore safety backup remains available." + rollbackMessage);
     } finally { setBusy(false); }
   };
 
