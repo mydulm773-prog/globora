@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 
 type PdfLib = {
-  PDFDocument: { load: (bytes: ArrayBuffer) => Promise<{ getPages: () => Array<{ getSize: () => { width: number; height: number }; drawText: (text: string, options: Record<string, unknown>) => void }>; save: () => Promise<Uint8Array> }> };
+  PDFDocument: { load: (bytes: ArrayBuffer) => Promise<{ embedFont: (font: string) => Promise<unknown>; getPages: () => Array<{ getSize: () => { width: number; height: number }; drawText: (text: string, options: Record<string, unknown>) => void }>; save: () => Promise<Uint8Array> }> };
   StandardFonts: { Helvetica: string };
   rgb: (r: number, g: number, b: number) => unknown;
 };
