@@ -47,8 +47,9 @@ function loadXlsx(): Promise<XlsxApi> {
   return xlsxPromise;
 }
 
-type SheetSyncProps = { name: string; grid: Grid; onLoad: (grid: Grid, name: string) => void };
-export function OfficeSheetCloudSync({ name, grid, onLoad }: SheetSyncProps) {
+type WorkbookSheet = { name: string; grid: Grid };
+type SheetSyncProps = { name: string; grid: Grid; sheets: WorkbookSheet[]; onLoad: (grid: Grid, name: string, sheets: WorkbookSheet[]) => void };
+export function OfficeSheetCloudSync({ name, grid, sheets, onLoad }: SheetSyncProps) {
   const [userId, setUserId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState("Checking account…");
@@ -73,11 +74,11 @@ export function OfficeSheetCloudSync({ name, grid, onLoad }: SheetSyncProps) {
         if (cancelled) return;
         if (error) setStatus("Cloud load failed: " + error.message);
         else if (data?.content && typeof data.content === "object" && "grid" in data.content) {
-          onLoadRef.current((data.content as { grid: Grid }).grid, data.name || "My first workbook");
+          onLoadRef.current((data.content as { grid: Grid }).grid, data.name || "My first workbook", Array.isArray((data.content as { sheets?: WorkbookSheet[] }).sheets) ? (data.content as { sheets: WorkbookSheet[] }).sheets : [{ name: "Sheet1", grid: (data.content as { grid: Grid }).grid }]);
         } else {
           try {
             const local = localStorage.getItem(key);
-            if (local) { const parsed = JSON.parse(local) as { name?: string; grid?: Grid }; onLoadRef.current(parsed.grid ?? {}, parsed.name ?? "My first workbook"); }
+            if (local) { const parsed = JSON.parse(local) as { name?: string; grid?: Grid }; onLoadRef.current(parsed.grid ?? {}, parsed.name ?? "My first workbook", parsed.sheets ?? [{ name: "Sheet1", grid: parsed.grid ?? {} }]); }
           } catch { /* ignore malformed local draft */ }
         }
       } else {
@@ -94,18 +95,18 @@ export function OfficeSheetCloudSync({ name, grid, onLoad }: SheetSyncProps) {
 
   useEffect(() => {
     if (!loaded) return;
-    try { localStorage.setItem("globora-office:Sheets", JSON.stringify({ name, grid })); } catch { /* storage can be disabled */ }
+    try { localStorage.setItem("globora-office:Sheets", JSON.stringify({ name, grid, sheets })); } catch { /* storage can be disabled */ }
     const timer = window.setTimeout(async () => {
       if (!userId) { setStatus("Saved on this device · Sign in for cloud sync"); return; }
       setStatus("Saving to cloud…");
       const { error } = await supabase.from("globora_office_files").upsert(
-        { user_id: userId, module: "Sheets", name, content: { grid }, updated_at: new Date().toISOString() },
+        { user_id: userId, module: "Sheets", name, content: { grid, sheets }, updated_at: new Date().toISOString() },
         { onConflict: "user_id,module" }
       );
       setStatus(error ? "Cloud save failed: " + error.message : "Saved to GLOBORA Cloud");
     }, 1100);
     return () => window.clearTimeout(timer);
-  }, [grid, name, userId, loaded]);
+  }, [grid, sheets, name, userId, loaded]);
 
   return <span className="office-cloud-state" title={status}>● {status}</span>;
 }
