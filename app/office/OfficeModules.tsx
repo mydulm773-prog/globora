@@ -107,7 +107,8 @@ type XlsxProps = { grid: Grid; name: string; onImport: (grid: Grid, name: string
 export function OfficeXlsxControls({ grid, name, onImport }: XlsxProps) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const columns = Array.from({ length: 26 }, (_, index) => String.fromCharCode(65 + index));
+  const columnLabel = (index: number) => { let value = index + 1, label = ""; while (value) { const remainder = (value - 1) % 26; label = String.fromCharCode(65 + remainder) + label; value = Math.floor((value - 1) / 26); } return label; };
+  const columns = Array.from({ length: 26 }, (_, index) => columnLabel(index));
   const rows = Array.from({ length: 200 }, (_, index) => index + 1);
   const importFile = async (file?: File) => {
     if (!file) return;
@@ -135,7 +136,7 @@ export function OfficeXlsxControls({ grid, name, onImport }: XlsxProps) {
       const maxRow = Math.max(1, ...addresses.map(item => Number(item.match![2])));
       const columnNumber = (letters: string) => [...letters].reduce((sum, char) => sum * 26 + char.charCodeAt(0) - 64, 0);
       const maxColumn = Math.max(1, ...addresses.map(item => columnNumber(item.match![1])));
-      const values = Array.from({ length: maxRow }, (_, row) => Array.from({ length: maxColumn }, (_, column) => grid[`${String.fromCharCode(65 + column)}${row + 1}`] ?? ""));
+      const values = Array.from({ length: maxRow }, (_, row) => Array.from({ length: maxColumn }, (_, column) => grid[`${columnLabel(column)}${row + 1}`] ?? ""));
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(values), "Sheet1");
       XLSX.writeFile(workbook, (name.replace(/[^\w-]+/g, "-") || "workbook") + ".xlsx");
