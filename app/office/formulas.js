@@ -1,74 +1,127 @@
-function evaluateCell(grid, address, depth = 0) {
-    const raw = grid[address] ?? "";
-    if (!raw.startsWith("=")) return raw;
-    if (depth > 12) return "#CIRCULAR!";
+const CELL = /^([A-Z]{1,3})([1-9][0-9]*)$/;
+const RANGE = /^([A-Z]{1,3}[1-9][0-9]*):([A-Z]{1,3}[1-9][0-9]*)$/;
 
-    const expression = raw.slice(1).trim().toUpperCase();
-    if (/^[A-H]\d+$/.test(expression)) return evaluateCell(grid, expression, depth + 1);
-    const cellValue = (token) => {
-      const value = /^[A-H]\d+$/.test(token) ? evaluateCell(grid, token, depth + 1) : token;
+function columnNumber(letters) {
+  return [...letters].reduce((value, letter) => value * 26 + letter.charCodeAt(0) - 64, 0);
+}
+function columnLabel(number) {
+  let label = "";
+  while (number > 0) {
+    const remainder = (number - 1) % 26;
+    label = String.fromCharCode(65 + remainder) + label;
+    number = Math.floor((number - 1) / 26);
+  }
+  return label;
+}
+function parseAddress(address) {
+  const match = CELL.exec(address);
+  if (!match) return null;
+  return { column: columnNumber(match[1]), row: Number(match[2]) };
+}
+function expandRange(grid, range) {
+  const match = RANGE.exec(range);
+  if (!match) return null;
+  const first = parseAddress(match[1]);
+  const last = parseAddress(match[2]);
+  if (!first || !last) return null;
+  const cells = [];
+  const minRow = Math.min(first.row, last.row);
+  const maxRow = Math.max(first.row, last.row);
+  const minColumn = Math.min(first.column, last.column);
+  const maxColumn = Math.max(first.column, last.column);
+  if ((maxRow - minRow + 1) * (maxColumn - minColumn + 1) > 10000) return null;
+  for (let row = minRow; row <= maxRow; row++) {
+    for (let column = minColumn; column <= maxColumn; column++) {
+      const address = columnLabel(column) + row;
+      cells.push({ address, value: grid[address] ?? "" });
+    }
+  }
+  return cells;
+}
+function formatNumber(value) {
+  if (!Number.isFinite(value)) return "#NUM!";
+  return String(Number(value.toPrecision(12)));
+}
+function evaluateCell(grid, address, stack = new Set()) {
+  const raw = String(grid[address] ?? "");
+  if (!raw.startsWith("=")) return raw;
+  if (stack.has(address)) return "#CIRCULAR!";
+  const nextStack = new Set(stack);
+  nextStack.add(address);
+  const expression = raw.slice(1).trim().toUpperCase();
+  const resolve = token => {
+    const ref = parseAddress(token);
+    if (ref) {
+      const value = evaluateCell(grid, token, nextStack);
+      if (value === "#CIRCULAR!") return value;
       if (value === "") return 0;
       const number = Number(value);
-      return Number.isFinite(number) ? number : Number.NaN;
-    };
-    const range = expression.match(/^(SUM|AVERAGE|COUNT|COUNTA|MIN|MAX|PRODUCT)\(([A-H]\d+):([A-H]\d+)\)$/);
-    if (range) {
-      const [, fn, first, last] = range;
-      const startRow = Math.min(Number(first.slice(1)), Number(last.slice(1)));
-      const endRow = Math.max(Number(first.slice(1)), Number(last.slice(1)));
-      const startColumn = Math.min(first.charCodeAt(0), last.charCodeAt(0));
-      const endColumn = Math.max(first.charCodeAt(0), last.charCodeAt(0));
-      const cells = [];
-      for (let row = startRow; row <= endRow; row++) {
-        for (let column = startColumn; column <= endColumn; column++) {
-          const key = String.fromCharCode(column) + row;
-          cells.push(grid[key] ?? "");
-        }
-      }
-      if (fn === "COUNTA") return String(cells.filter(value => value.trim() !== "").length);
-      const numbers = cells.flatMap((value, index) => {
-        if (value.trim() === "") return [];
-        const row = startRow + Math.floor(index / (endColumn - startColumn + 1));
-        const column = startColumn + index % (endColumn - startColumn + 1);
-        return [cellValue(String.fromCharCode(column) + row)];
-      });
-      if (numbers.some(number => !Number.isFinite(number))) return "#VALUE!";
-      if (fn === "COUNT") return String(numbers.length);
-      if (!numbers.length) return "0";
-      if (fn === "SUM") return String(numbers.reduce((a, b) => a + b, 0));
-      if (fn === "AVERAGE") return String(numbers.reduce((a, b) => a + b, 0) / numbers.length);
-      if (fn === "MIN") return String(Math.min(...numbers));
-      if (fn === "MAX") return String(Math.max(...numbers));
-      return String(numbers.reduce((a, b) => a * b, 1));
+      return Number.isFinite(number) ? number : NaN;
     }
+    const number = Number(token);
+    return Number.isFinite(number) ? number : NaN;
+  };
 
-    const round = expression.match(/^ROUND\(([^,]+),\s*(-?\d+)\)$/);
-    if (round) {
-      const number = cellValue(round[1].trim());
-      const digits = Math.max(-10, Math.min(10, Number(round[2])));
+  const rangeCall = /^(SUM|AVERAGE|COUNT|COUNTA|MIN|MAX|PRODUCT)\(([^()]+)\)$/.exec(expression);
+  if (rangeCall) {
+    const [, fn, rangeText] = rangeCall;
+    const cells = expandRange(grid, rangeText.trim());
+    if (!cells) return "#REF!";
+    if (fn === "COUNTA") return String(cells.filter(cell => String(cell.value).trim() !== "").length);
+    const values = [];
+    for (const cell of cells) {
+      if (String(cell.value).trim() === "") continue;
+      const value = evaluateCell(grid, cell.address, nextStack);
+      if (value === "#CIRCULAR!") return value;
+      const number = Number(value);
       if (!Number.isFinite(number)) return "#VALUE!";
-      const factor = 10 ** digits;
-      return String(Math.round((number + Number.EPSILON) * factor) / factor);
+      values.push(number);
     }
-    const unary = expression.match(/^(ABS|SQRT)\(([^)]+)\)$/);
-    if (unary) {
-      const number = cellValue(unary[2].trim());
-      if (!Number.isFinite(number)) return "#VALUE!";
-      if (unary[1] === "SQRT" && number < 0) return "#NUM!";
-      return String(unary[1] === "ABS" ? Math.abs(number) : Math.sqrt(number));
-    }
+    if (fn === "COUNT") return String(values.length);
+    if (!values.length) return "0";
+    if (fn === "SUM") return formatNumber(values.reduce((a, b) => a + b, 0));
+    if (fn === "AVERAGE") return formatNumber(values.reduce((a, b) => a + b, 0) / values.length);
+    if (fn === "MIN") return formatNumber(Math.min(...values));
+    if (fn === "MAX") return formatNumber(Math.max(...values));
+    return formatNumber(values.reduce((a, b) => a * b, 1));
+  }
 
-    const arithmetic = expression.match(/^([A-H]\d+|-?\d+(?:\.\d+)?|\.[0-9]+)\s*([+*\-/^])\s*([A-H]\d+|-?\d+(?:\.\d+)?|\.[0-9]+)$/);
-    if (arithmetic) {
-      const a = cellValue(arithmetic[1]), b = cellValue(arithmetic[3]);
-      if (!Number.isFinite(a) || !Number.isFinite(b)) return "#VALUE!";
-      if (arithmetic[2] === "+") return String(a + b);
-      if (arithmetic[2] === "-") return String(a - b);
-      if (arithmetic[2] === "*") return String(a * b);
-      if (arithmetic[2] === "^") return String(a ** b);
-      return b === 0 ? "#DIV/0!" : String(a / b);
+  const round = /^ROUND\(([^,()]+),\s*(-?\d+)\)$/.exec(expression);
+  if (round) {
+    const value = resolve(round[1].trim());
+    const digits = Math.max(-10, Math.min(10, Number(round[2])));
+    if (!Number.isFinite(value)) return "#VALUE!";
+    const factor = 10 ** digits;
+    return formatNumber(Math.round((value + Number.EPSILON) * factor) / factor);
+  }
+  const unary = /^(ABS|SQRT)\(([^()]+)\)$/.exec(expression);
+  if (unary) {
+    const value = resolve(unary[2].trim());
+    if (!Number.isFinite(value)) return "#VALUE!";
+    if (unary[1] === "SQRT" && value < 0) return "#NUM!";
+    return formatNumber(unary[1] === "ABS" ? Math.abs(value) : Math.sqrt(value));
+  }
+
+  const directRef = parseAddress(expression);
+  if (directRef) {
+    const value = evaluateCell(grid, expression, nextStack);
+    return value === "#CIRCULAR!" ? value : value;
+  }
+  const arithmetic = /^([A-Z]{1,3}[1-9][0-9]*|-?(?:\d+(?:\.\d+)?|\.\d+))\s*([+*\-/^])\s*([A-Z]{1,3}[1-9][0-9]*|-?(?:\d+(?:\.\d+)?|\.\d+))$/.exec(expression);
+  if (arithmetic) {
+    const left = resolve(arithmetic[1]);
+    const right = resolve(arithmetic[3]);
+    if (!Number.isFinite(left) || !Number.isFinite(right)) return "#VALUE!";
+    switch (arithmetic[2]) {
+      case "+": return formatNumber(left + right);
+      case "-": return formatNumber(left - right);
+      case "*": return formatNumber(left * right);
+      case "/": return right === 0 ? "#DIV/0!" : formatNumber(left / right);
+      case "^": return formatNumber(left ** right);
+      default: return "#FORMULA!";
     }
-    return "#FORMULA!";
+  }
+  return "#FORMULA!";
 }
 
 module.exports = { evaluateCell };
