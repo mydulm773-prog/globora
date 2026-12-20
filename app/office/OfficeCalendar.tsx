@@ -22,7 +22,9 @@ export default function OfficeCalendar() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Loading calendar…");
-  const [search, setSearch] = useState("");\n  const [notifications, setNotifications] = useState<CalendarNotification[]>([]);\n  const shownNotifications = useRef(new Set<string>());
+  const [search, setSearch] = useState("");
+  const [notifications, setNotifications] = useState<CalendarNotification[]>([]);
+  const shownNotifications = useRef(new Set<string>());
 
   const refresh = useCallback(async () => {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
