@@ -13,8 +13,8 @@ import formulaEngine from "./formulas";
 const { evaluateCell } = formulaEngine;
 
 type Grid = Record<string, string>;
-const columns = "ABCDEFGH".split("");
-const rows = Array.from({ length: 20 }, (_, i) => i + 1);
+const columns = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
+const rows = Array.from({ length: 200 }, (_, i) => i + 1);
 const keyOf = (r: number, c: string) => `${c}${r}`;
 const modules = [
   { id: "Sheets", desc: "Spreadsheets & data", icon: FileSpreadsheet, tone: "blue", tag: "Popular" },
@@ -79,7 +79,7 @@ export default function GLOBORAOfficePage() {
   const importCsv = async (file?: File) => {
     if (!file) return;
     const parsed = parseCsv(await file.text()), next: Grid = {};
-    parsed.forEach((line, r) => line.forEach((value, c) => { if (r < 20 && c < 8) next[`${String.fromCharCode(65 + c)}${r + 1}`] = value; }));
+    parsed.forEach((line, r) => line.forEach((value, c) => { if (c < 26) next[`${String.fromCharCode(65 + c)}${r + 1}`] = value; }));
     setGrid(next); setName(file.name.replace(/\.csv$/i, "")); setSelected("A1"); setFormula(next.A1 ?? "");
   };
 
