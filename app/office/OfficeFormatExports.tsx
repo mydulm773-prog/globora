@@ -6,7 +6,7 @@ type SlideData = { id: number; title: string; body: string };
 declare global {
   interface Window {
     docx?: { Document: new (args: Record<string, unknown>) => unknown; Packer: { toBlob: (doc: unknown) => Promise<Blob> }; Paragraph: new (args: Record<string, unknown>) => unknown; TextRun: new (args: Record<string, unknown>) => unknown };
-    PptxGenJS?: new () => { layout: string; author: string; subject: string; title: string; addSlide: () => { background: { color: string }; addText: (text: string, opts: Record<string, unknown>) => void }; writeFile: (args: { fileName: string }) => Promise<void> };
+    pptxgen?: new () => { layout: string; author: string; subject: string; title: string; addSlide: () => { background: { color: string }; addText: (text: string, opts: Record<string, unknown>) => void }; writeFile: (args: { fileName: string }) => Promise<void> };
   }
 }
 const loadScript = (src: string) => new Promise<void>((resolve, reject) => {
@@ -37,7 +37,7 @@ export default function OfficeFormatExports({ name, writer, slides }: { name: st
     setBusy(true); setMessage("");
     try {
       await loadScript("https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js");
-      const Pptx = window.PptxGenJS; if (!Pptx) throw new Error("PPTX engine did not initialize.");
+      const Pptx = window.pptxgen; if (!Pptx) throw new Error("PPTX engine did not initialize.");
       const pptx = new Pptx(); pptx.layout = "LAYOUT_WIDE"; pptx.author = "GLOBORA"; pptx.subject = "GLOBORA Slides presentation"; pptx.title = name;
       for (const item of slides) {
         const slide = pptx.addSlide(); slide.background = { color: "FFFFFF" };
