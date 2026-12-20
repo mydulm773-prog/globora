@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
-type DriveFile = { name: string; id?: string | null; metadata?: { size?: number; mimetype?: string } | null; created_at?: string };
+type DriveFile = { name: string; id?: string | null; metadata?: { size?: number; mimetype?: string } | null; created_at?: string | null; }
 
 export default function OfficeDrive() {
   const [userId, setUserId] = useState<string | null>(null);
