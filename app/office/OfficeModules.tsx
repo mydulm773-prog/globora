@@ -135,7 +135,7 @@ export function OfficeXlsxControls({ grid, name, sheets, activeSheet, onImport }
           const cell = worksheet[address];
           // Keep formulas as formulas rather than flattening them to cached display values.
           // For non-formula cells retain the source value's textual representation.
-          next[address] = cell?.f ? "=" + cell.f : String(cell?.w ?? value ?? "");
+          next[address] = cell?.f ? "=" + cell.f : String(cell?.v ?? value ?? "");
         }));
         return { name: sheetName, grid: next };
       });
