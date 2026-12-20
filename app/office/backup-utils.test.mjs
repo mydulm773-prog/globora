@@ -81,3 +81,14 @@ test("restore failure cleanup reports Storage errors and thrown failures", async
   assert.equal(await cleanupUploadedRestorePaths(thrownError, "globora-office-drive", ["user-123/a"]), "injected network failure");
   assert.equal(await cleanupUploadedRestorePaths(storageError, "globora-office-drive", []), null);
 });
+
+test("accepts paginated snapshots with more than 200 small Drive files", () => {
+  const binaryFiles = Array.from({ length: 201 }, (_, index) => ({
+    name: "1000-" + index + ".txt",
+    originalName: index + ".txt",
+    contentType: "text/plain",
+    base64: "QQ==",
+    size: 1
+  }));
+  assert.equal(validateBackupSnapshot({ ...valid, binaryFiles }, "user-123"), null);
+});
