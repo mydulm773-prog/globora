@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { RevenueAd, type RevenueAdItem } from "../components/RevenueAd";
 import { supabase } from "../../lib/supabase";
@@ -22,6 +22,16 @@ type SearchResponse = {
   error?: string;
 };
 
+function isSafeHttpUrl(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export default function SearchPage() {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<SearchType>("web");
@@ -31,6 +41,7 @@ export default function SearchPage() {
   const [error, setError] = useState("");
   const [searched, setSearched] = useState(false);
   const [ads, setAds] = useState<RevenueAdItem[]>([]);
+  const requestSequence = useRef(0);
 
   const labels = {
     en: {
@@ -72,35 +83,48 @@ export default function SearchPage() {
     searchType: SearchType,
     searchLang: "en" | "bn"
   ) {
+    const requestId = ++requestSequence.current;
     setLoading(true);
     setError("");
     setResults([]);
+    setAds([]);
     setSearched(true);
 
-    try {
-      const { data: adData } = await supabase.rpc("get_globora_ads", {
-        p_placement: "search",
-        p_query: text,
-      });
-      setAds((adData || []) as RevenueAdItem[]);
+    // Load sponsored placements independently so an ad-service issue never
+    // blocks organic search results or turns a successful search into an error.
+    void supabase.rpc("get_globora_ads", {
+      p_placement: "search",
+      p_query: text,
+    }).then(({ data, error: adError }) => {
+      if (requestId !== requestSequence.current) return;
+      const eligibleAds = adError ? [] : ((data || []) as RevenueAdItem[])
+        .filter((ad) => isSafeHttpUrl(ad.destination_url));
+      setAds(eligibleAds);
+    }).catch(() => {
+      if (requestId === requestSequence.current) setAds([]);
+    });
 
+    try {
       const response = await fetch(
         `/api/search?q=${encodeURIComponent(text)}&type=${searchType}&lang=${searchLang}`
       );
-
       const data = (await response.json()) as SearchResponse;
 
       if (!response.ok) {
         throw new Error(data.error || "Search failed");
       }
 
-      setResults(data.results || []);
+      if (requestId === requestSequence.current) {
+        setResults((data.results || []).filter((item) => isSafeHttpUrl(item.url)));
+      }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Something went wrong."
-      );
+      if (requestId === requestSequence.current) {
+        setError(
+          err instanceof Error ? err.message : "Something went wrong."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) setLoading(false);
     }
   }
 
@@ -176,6 +200,7 @@ export default function SearchPage() {
               key={tab.id}
               className={type === tab.id ? "active" : ""}
               onClick={() => {
+                requestSequence.current += 1;
                 setType(tab.id);
                 setResults([]);
                 setAds([]);
