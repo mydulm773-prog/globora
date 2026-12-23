@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { supabase } from "../../lib/supabase";
 
 export type RevenueAdItem = {
@@ -12,22 +12,37 @@ export type RevenueAdItem = {
   placement: string;
 };
 
+function safeDestination(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function RevenueAd({ ad }: { ad: RevenueAdItem }) {
+  const impressionRecorded = useRef(false);
+  const destination = safeDestination(ad.destination_url);
+
   useEffect(() => {
+    if (impressionRecorded.current) return;
+    impressionRecorded.current = true;
     void supabase.rpc("record_globora_ad_impression", { p_campaign_id: ad.id });
   }, [ad.id]);
 
   return (
     <article className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-800">
-        <span>Sponsored</span>
+        <span aria-label="Sponsored advertisement">Sponsored · বিজ্ঞাপন</span>
         {ad.advertiser ? <span className="normal-case font-normal">· {ad.advertiser}</span> : null}
       </div>
       <h2 className="mt-2 text-base font-semibold text-slate-900">{ad.title}</h2>
       {ad.description ? <p className="mt-1 text-sm text-slate-600">{ad.description}</p> : null}
-      {ad.destination_url ? (
+      {destination ? (
         <a
-          href={ad.destination_url}
+          href={destination}
           target="_blank"
           rel="noopener noreferrer sponsored"
           onClick={() => {
