@@ -20,7 +20,7 @@ async function duckSearch(q: string) {
   }
 
   const html = await response.text();
-  const rows = [...html.matchAll(/<a\\b[^>]*class=["'][^"']*result-link[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  const rows = [...html.matchAll(/<a\b[^>]*class=["'][^"']*result-link[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
   return rows.map((match) => {
     let resultUrl = match[1] || "";
     try {
@@ -119,10 +119,10 @@ async function newsSearch(q: string) {
   if (!response.ok) throw new Error("Google News RSS unavailable");
 
   const xml = await response.text();
-  const items = xml.match(/<item\\b[\\s\\S]*?<\\/item>/gi) ?? [];
+  const items = xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? [];
   const text = (item: string, tag: string) => {
     const match = item.match(new RegExp("<" + tag + "\\b[^>]*>([\\s\\S]*?)<\\/" + tag + ">", "i"));
-    return (match?.[1] || "").replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").trim();
+    return (match?.[1] || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").trim();
   };
   return items.map((item) => {
     const title = text(item, "title");
