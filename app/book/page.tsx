@@ -10,6 +10,12 @@ type FollowRequest = { id: string; requester_id: string; target_id: string; stat
 
 export default function GloboraBookPage() {
   const [userId, setUserId] = useState<string | null>(null);
+  const [phoneVerified, setPhoneVerified] = useState(false);
+  const [verifiedPhone, setVerifiedPhone] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [middleName, setMiddleName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [usernameDraft, setUsernameDraft] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [profileSearch, setProfileSearch] = useState("");
@@ -33,6 +39,8 @@ export default function GloboraBookPage() {
     const { data: auth } = await supabase.auth.getUser();
     const uid = auth.user?.id ?? null;
     setUserId(uid);
+    setPhoneVerified(Boolean(auth.user?.phone_confirmed_at));
+    setVerifiedPhone(auth.user?.phone || "");
     if (uid) {
       const [ownProfile, followRows] = await Promise.all([
         supabase.schema("globorabook").from("profiles").select("user_id,username,display_name,bio,profile_visibility").eq("user_id", uid).maybeSingle(),
@@ -96,6 +104,42 @@ export default function GloboraBookPage() {
       .neq("user_id", userId).limit(20);
     setProfiles((data || []) as Profile[]);
     setNotice(error?.message || (data?.length ? "" : "No public profiles found."));
+  }
+
+  async function createProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!userId || !phoneVerified || !verifiedPhone) {
+      setNotice("Verify your mobile number with SMS before creating your GLOBORA Book profile.");
+      return;
+    }
+    const username = usernameDraft.trim().toLowerCase();
+    const first = firstName.trim();
+    const middle = middleName.trim();
+    const last = lastName.trim();
+    const displayName = [first, middle, last].filter(Boolean).join(" ");
+    if (!/^[a-z0-9_]{3,30}$/.test(username)) {
+      setNotice("Username must be 3–30 characters and use lowercase letters, numbers or underscores.");
+      return;
+    }
+    if (!first || !last) {
+      setNotice("Enter your first and last name.");
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.schema("globorabook").from("profiles").insert({
+      user_id: userId,
+      username,
+      display_name: displayName.slice(0, 80),
+      first_name: first,
+      middle_name: middle,
+      last_name: last,
+      phone_number: verifiedPhone,
+      bio: "",
+      profile_visibility: "private"
+    });
+    setNotice(error ? (error.code === "23505" ? "That username or phone number is already in use. Choose another username." : error.message) : "Your GLOBORA Book profile is ready.");
+    if (!error) await loadFeed();
+    setBusy(false);
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -196,10 +240,21 @@ export default function GloboraBookPage() {
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b bg-white"><div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4"><Link href="/" className="text-xl font-bold">GLOBORA <span className="text-blue-600">Book</span></Link><nav className="flex gap-4 text-sm"><Link href="/din" className="text-indigo-600">GLOBORADin</Link><Link href="/feed">Account</Link></nav></div></header>
+      <header className="border-b bg-white"><div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4"><Link href="/" className="text-xl font-bold">GLOBORA <span className="text-blue-600">Book</span></Link><nav className="flex gap-4 text-sm"><Link href="/din" className="text-indigo-600">GLOBORADin</Link><Link href="/auth">Account</Link></nav></div></header>
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-8">
         <section className="rounded-3xl bg-gradient-to-r from-blue-950 to-indigo-800 p-7 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-blue-200">GLOBORA social</p><h1 className="mt-2 text-3xl font-bold">Share what matters.</h1><p className="mt-2 text-blue-100">Posts, profiles, follow requests and community—connected to your GLOBORA account.</p></section>
         {notice && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm">{notice}</p>}
+        {userId && !profile && <section className="space-y-3 rounded-2xl border bg-white p-5 shadow-sm">
+          <div><h2 className="text-xl font-bold">Set up your GLOBORA Book profile</h2><p className="text-sm text-slate-500">Complete your name and verified mobile number to start using the community.</p></div>
+          {!phoneVerified || !verifiedPhone ? <div className="rounded-xl bg-amber-50 p-4 text-sm">Your mobile number is not verified yet. <Link href="/auth" className="font-semibold text-blue-700 underline">Open Account verification</Link>, complete SMS verification, then return here.</div> : <form onSubmit={createProfile} className="grid gap-3">
+            <label className="grid gap-1 text-sm">First name<input required maxLength={80} value={firstName} onChange={e=>setFirstName(e.target.value)} className="rounded-xl border p-3"/></label>
+            <label className="grid gap-1 text-sm">Middle name (optional)<input maxLength={80} value={middleName} onChange={e=>setMiddleName(e.target.value)} className="rounded-xl border p-3"/></label>
+            <label className="grid gap-1 text-sm">Last name<input required maxLength={80} value={lastName} onChange={e=>setLastName(e.target.value)} className="rounded-xl border p-3"/></label>
+            <label className="grid gap-1 text-sm">Username<input required minLength={3} maxLength={30} pattern="[a-z0-9_]{3,30}" value={usernameDraft} onChange={e=>setUsernameDraft(e.target.value.toLowerCase())} placeholder="your_username" className="rounded-xl border p-3"/><span className="text-xs text-slate-500">3–30 lowercase letters, numbers or underscores.</span></label>
+            <p className="text-xs text-slate-500">Verified phone: {verifiedPhone}</p>
+            <button disabled={busy} className="w-fit rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Please wait…" : "Create Book profile"}</button>
+          </form>}
+        </section>}
         {userId && profile && <section className="space-y-3 rounded-2xl border bg-white p-5 shadow-sm">
           <div><h2 className="text-xl font-bold">Your profile</h2><p className="text-sm text-slate-500">@{profile.username}</p></div>
           <form onSubmit={saveProfile} className="grid gap-3">
@@ -222,7 +277,7 @@ export default function GloboraBookPage() {
         <section className="space-y-4"><div><h2 className="text-2xl font-bold">Community feed</h2><p className="text-sm text-slate-500">Approved public posts from GLOBORA members.</p></div>
           {loading ? <p>Loading feed…</p> : posts.length === 0 ? <p className="rounded-2xl border bg-white p-6 text-slate-500">No approved posts yet. Be the first to share something.</p> : posts.map(post => <article key={post.id} className="space-y-4 rounded-2xl border bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div><h3 className="font-semibold">{post.display_name}</h3><time className="text-xs text-slate-500">{new Date(post.created_at).toLocaleString()}</time></div><div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1 text-xs">Public</span>{userId && userId!==post.author_id && <button onClick={()=>setReportTarget(post.id)} className="text-xs text-rose-600 underline">Report</button>}</div></div><p className="whitespace-pre-wrap break-words">{post.body}</p>{post.media_path&&<button onClick={async()=>{const {data,error}=await supabase.storage.from("globora-media").createSignedUrl(post.media_path!,300);if(error)setNotice(error.message);else if(data?.signedUrl)window.open(data.signedUrl,"_blank","noopener,noreferrer");}} className="text-sm text-blue-700 underline">Open attached media</button>}<div className="flex items-center gap-4 border-y py-2 text-sm"><button disabled={busy || !userId} onClick={() => void toggleLike(post)} className={post.liked ? "font-semibold text-blue-700" : "text-slate-600"}>{post.liked ? "Liked" : "Like"} · {post.likes}</button><span className="text-slate-500">{post.comments.length} comments</span></div><div className="space-y-2">{post.comments.map(comment => <p key={comment.id} className="rounded-xl bg-slate-50 p-3 text-sm">{comment.body}</p>)}</div>{userId && <div className="flex gap-2"><input value={commentDrafts[post.id] || ""} onChange={e => setCommentDrafts(old => ({...old,[post.id]:e.target.value}))} maxLength={5000} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm"/><button disabled={busy || !(commentDrafts[post.id] || "").trim()} onClick={() => void addComment(post)} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Send</button></div>}</article>)}
         </section>
-        {reportTarget && <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"><form onSubmit={submitReport} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-xl"><div className="flex justify-between"><h2 className="text-lg font-bold">Report this post</h2><button type="button" onClick={()=>setReportTarget(null)} aria-label="Close">✕</button></div><label className="grid gap-1 text-sm">Reason<select value={reportReason} onChange={e=>setReportReason(e.target.value)} className="rounded-lg border p-2"><option value="spam">Spam</option><option value="harassment">Harassment</option><option value="impersonation">Impersonation</option><option value="misinformation">Misleading content</option><option value="other">Other</option></select></label><label className="grid gap-1 text-sm">Details<textarea value={reportDetails} onChange={e=>setReportDetails(e.target.value)} maxLength={2000} rows={3} className="rounded-lg border p-2"/></label><button disabled={busy} className="w-full rounded-xl bg-rose-600 py-2.5 font-semibold text-white">Submit report</button></form></div>}
+        {reportTarget && <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"><form onSubmit={submitReport} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-xl"><div className="flex justify-between"><h2 className="text-lg font-bold">Report this post</h2><button type="button" onClick={()=>setReportTarget(null)} aria-label="Close">✕</button></div><label className="grid gap-1 text-sm">Reason<select value={reportReason} onChange={e=>setReportReason(e.target.value)} className="rounded-lg border p-2"><option value="spam">Spam</option><option value="harassment">Harassment</option><option value="impersonation">Impersonation</option><option value="unsafe_content">Unsafe content</option><option value="other">Other</option></select></label><label className="grid gap-1 text-sm">Details<textarea value={reportDetails} onChange={e=>setReportDetails(e.target.value)} maxLength={2000} rows={3} className="rounded-lg border p-2"/></label><button disabled={busy} className="w-full rounded-xl bg-rose-600 py-2.5 font-semibold text-white">Submit report</button></form></div>}
       </div>
     </main>
   );
