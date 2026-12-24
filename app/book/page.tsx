@@ -1,16 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 
+type Profile = { user_id: string; username: string; display_name: string; bio: string; profile_visibility: "private" | "public" };
 type Post = { id: string; author_id: string; body: string; created_at: string; display_name: string; likes: number; liked: boolean; comments: { id: string; body: string; author_id: string }[] };
+type FollowRequest = { id: string; requester_id: string; target_id: string; status: string; created_at: string };
 
 export default function GloboraBookPage() {
   const [userId, setUserId] = useState<string | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [profileSearch, setProfileSearch] = useState("");
   const [posts, setPosts] = useState<Post[]>([]);
+  const [requests, setRequests] = useState<FollowRequest[]>([]);
   const [draft, setDraft] = useState("");
+  const [bioDraft, setBioDraft] = useState("");
+  const [displayDraft, setDisplayDraft] = useState("");
+  const [visibilityDraft, setVisibilityDraft] = useState<"private" | "public">("private");
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [reportTarget, setReportTarget] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState("spam");
+  const [reportDetails, setReportDetails] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -20,6 +32,22 @@ export default function GloboraBookPage() {
     const { data: auth } = await supabase.auth.getUser();
     const uid = auth.user?.id ?? null;
     setUserId(uid);
+    if (uid) {
+      const [ownProfile, followRows] = await Promise.all([
+        supabase.schema("globorabook").from("profiles").select("user_id,username,display_name,bio,profile_visibility").eq("user_id", uid).maybeSingle(),
+        supabase.schema("globorabook").from("follow_requests").select("id,requester_id,target_id,status,created_at").or(`requester_id.eq.${uid},target_id.eq.${uid}`).order("created_at", { ascending: false }).limit(100)
+      ]);
+      if (ownProfile.data) {
+        setProfile(ownProfile.data as Profile);
+        setBioDraft(ownProfile.data.bio || "");
+        setDisplayDraft(ownProfile.data.display_name || "");
+        setVisibilityDraft(ownProfile.data.profile_visibility);
+      }
+      setRequests((followRows.data || []) as FollowRequest[]);
+      if (ownProfile.error || followRows.error) setNotice(ownProfile.error?.message || followRows.error?.message || "");
+    } else {
+      setProfile(null); setRequests([]);
+    }
     const { data: rows, error } = await supabase.schema("globorabook").from("posts")
       .select("id,author_id,body,created_at")
       .eq("visibility", "public").eq("moderation_status", "approved")
@@ -32,7 +60,7 @@ export default function GloboraBookPage() {
       authorIds.length ? supabase.schema("globorabook").from("profiles").select("user_id,display_name").in("user_id", authorIds) : Promise.resolve({ data: [], error: null }),
       postIds.length ? supabase.schema("globorabook").from("post_likes").select("post_id").in("post_id", postIds) : Promise.resolve({ data: [], error: null }),
       uid && postIds.length ? supabase.schema("globorabook").from("post_likes").select("post_id").eq("user_id", uid).in("post_id", postIds) : Promise.resolve({ data: [], error: null }),
-      postIds.length ? supabase.schema("globorabook").from("post_comments").select("id,post_id,author_id,body").in("post_id", postIds).order("created_at", { ascending: true }) : Promise.resolve({ data: [], error: null })
+      postIds.length ? supabase.schema("globorabook").from("post_comments").select("id,post_id,author_id,body").in("post_id", postIds).eq("moderation_status", "approved").order("created_at", { ascending: true }) : Promise.resolve({ data: [], error: null })
     ]);
     const names = new Map((profileResult.data || []).map((p: {user_id:string;display_name:string}) => [p.user_id, p.display_name]));
     const counts = new Map<string, number>();
@@ -48,13 +76,59 @@ export default function GloboraBookPage() {
       ...row, display_name: names.get(row.author_id) || "GLOBORA member",
       likes: counts.get(row.id) || 0, liked: mine.has(row.id), comments: comments.get(row.id) || []
     })));
-    setNotice([profileResult, likeResult, myLikeResult, commentResult].find(result => result.error)?.error?.message || "");
+    const firstError = [profileResult, likeResult, myLikeResult, commentResult].find(result => result.error)?.error;
+    if (firstError) setNotice(firstError.message);
     setLoading(false);
   }, []);
 
   useEffect(() => { void loadFeed(); }, [loadFeed]);
 
-  async function publishPost(event: React.FormEvent<HTMLFormElement>) {
+  async function searchProfiles(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!userId) { setNotice("Sign in to discover public profiles."); return; }
+    const term = profileSearch.trim();
+    if (term.length < 2) { setNotice("Enter at least 2 characters to search."); return; }
+    const { data, error } = await supabase.schema("globorabook").from("profiles")
+      .select("user_id,username,display_name,bio,profile_visibility")
+      .eq("profile_visibility", "public")
+      .or(`username.ilike.%${term}%,display_name.ilike.%${term}%`)
+      .neq("user_id", userId).limit(20);
+    setProfiles((data || []) as Profile[]);
+    setNotice(error?.message || (data?.length ? "" : "No public profiles found."));
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!userId || !profile) return;
+    setBusy(true);
+    const { error } = await supabase.schema("globorabook").from("profiles").update({
+      display_name: displayDraft.trim(), bio: bioDraft.trim(), profile_visibility: visibilityDraft, updated_at: new Date().toISOString()
+    }).eq("user_id", userId);
+    setNotice(error?.message || "Profile updated.");
+    if (!error) await loadFeed();
+    setBusy(false);
+  }
+
+  async function follow(targetId: string) {
+    if (!userId) { setNotice("Please sign in to follow members."); return; }
+    setBusy(true);
+    const { error } = await supabase.schema("globorabook").from("follow_requests").insert({
+      requester_id: userId, target_id: targetId, status: "pending"
+    });
+    setNotice(error ? (error.code === "23505" ? "A follow request already exists." : error.message) : "Follow request sent.");
+    if (!error) await loadFeed();
+    setBusy(false);
+  }
+
+  async function respondToFollow(request: FollowRequest, status: "accepted" | "declined") {
+    setBusy(true);
+    const { error } = await supabase.schema("globorabook").from("follow_requests").update({ status }).eq("id", request.id);
+    setNotice(error?.message || `Follow request ${status}.`);
+    if (!error) await loadFeed();
+    setBusy(false);
+  }
+
+  async function publishPost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!userId || !draft.trim()) { setNotice("Sign in and write a post first."); return; }
     setBusy(true);
@@ -90,16 +164,52 @@ export default function GloboraBookPage() {
     setBusy(false);
   }
 
+  async function submitReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!userId || !reportTarget) { setNotice("Sign in to submit a report."); return; }
+    setBusy(true);
+    const post = posts.find(item => item.id === reportTarget);
+    const { error } = await supabase.schema("globorabook").from("reports").insert({
+      reporter_id: userId, reported_user_id: post?.author_id || null, post_id: reportTarget,
+      reason: reportReason, details: reportDetails.trim(), status: "open"
+    });
+    setNotice(error?.message || "Report submitted to the GLOBORA moderation team.");
+    if (!error) { setReportTarget(null); setReportDetails(""); }
+    setBusy(false);
+  }
+
+  const incoming = requests.filter(r => r.target_id === userId && r.status === "pending");
+  const outgoing = requests.filter(r => r.requester_id === userId && r.status === "pending");
+
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b bg-white"><div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4"><Link href="/" className="text-xl font-bold">GLOBORA <span className="text-blue-600">Book</span></Link><Link href="/din" className="text-sm text-indigo-600">GLOBORADin</Link></div></header>
+      <header className="border-b bg-white"><div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4"><Link href="/" className="text-xl font-bold">GLOBORA <span className="text-blue-600">Book</span></Link><nav className="flex gap-4 text-sm"><Link href="/din" className="text-indigo-600">GLOBORADin</Link><Link href="/feed">Account</Link></nav></div></header>
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-8">
-        <section className="rounded-3xl bg-gradient-to-r from-blue-950 to-indigo-800 p-7 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-blue-200">GLOBORA social</p><h1 className="mt-2 text-3xl font-bold">Share what matters.</h1><p className="mt-2 text-blue-100">Posts, conversations, and community—stored securely in your GLOBORA account.</p></section>
+        <section className="rounded-3xl bg-gradient-to-r from-blue-950 to-indigo-800 p-7 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-blue-200">GLOBORA social</p><h1 className="mt-2 text-3xl font-bold">Share what matters.</h1><p className="mt-2 text-blue-100">Posts, profiles, follow requests and community—connected to your GLOBORA account.</p></section>
         {notice && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm">{notice}</p>}
+        {userId && profile && <section className="space-y-3 rounded-2xl border bg-white p-5 shadow-sm">
+          <div><h2 className="text-xl font-bold">Your profile</h2><p className="text-sm text-slate-500">@{profile.username}</p></div>
+          <form onSubmit={saveProfile} className="grid gap-3">
+            <label className="grid gap-1 text-sm">Display name<input required maxLength={80} value={displayDraft} onChange={e=>setDisplayDraft(e.target.value)} className="rounded-xl border p-3"/></label>
+            <label className="grid gap-1 text-sm">Bio<textarea maxLength={500} rows={3} value={bioDraft} onChange={e=>setBioDraft(e.target.value)} className="rounded-xl border p-3"/></label>
+            <label className="grid gap-1 text-sm">Profile visibility<select value={visibilityDraft} onChange={e=>setVisibilityDraft(e.target.value as "private"|"public")} className="rounded-xl border p-3"><option value="private">Private</option><option value="public">Public</option></select></label>
+            <button disabled={busy || !displayDraft.trim()} className="w-fit rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Save profile</button>
+          </form>
+        </section>}
+        {userId && <section className="space-y-3 rounded-2xl border bg-white p-5 shadow-sm">
+          <h2 className="text-xl font-bold">Discover members</h2>
+          <form onSubmit={searchProfiles} className="flex gap-2"><input value={profileSearch} onChange={e=>setProfileSearch(e.target.value)} placeholder="Search username or display name" className="min-w-0 flex-1 rounded-xl border p-3"/><button className="rounded-xl bg-blue-600 px-4 font-semibold text-white">Search</button></form>
+          {profiles.map(person=><div key={person.user_id} className="flex items-center justify-between gap-3 border-t pt-3"><div><p className="font-semibold">{person.display_name}</p><p className="text-xs text-slate-500">@{person.username} · {person.bio}</p></div><button disabled={busy || requests.some(r=>r.requester_id===userId && r.target_id===person.user_id && r.status==="pending") || requests.some(r=>r.requester_id===userId && r.target_id===person.user_id && r.status==="accepted")} onClick={()=>void follow(person.user_id)} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">{requests.some(r=>r.requester_id===userId && r.target_id===person.user_id && r.status==="accepted")?"Following":requests.some(r=>r.requester_id===userId && r.target_id===person.user_id && r.status==="pending")?"Requested":"Follow"}</button></div>)}
+        </section>}
+        {userId && (incoming.length>0 || outgoing.length>0) && <section className="space-y-3 rounded-2xl border bg-white p-5 shadow-sm"><h2 className="text-xl font-bold">Follow requests</h2>
+          {incoming.map(request=><div key={request.id} className="flex items-center justify-between gap-3 border-t pt-3"><span className="text-sm">New follow request</span><div className="flex gap-2"><button disabled={busy} onClick={()=>void respondToFollow(request,"accepted")} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm text-white">Accept</button><button disabled={busy} onClick={()=>void respondToFollow(request,"declined")} className="rounded-lg border px-3 py-2 text-sm">Decline</button></div></div>)}
+          {outgoing.map(request=><p key={request.id} className="border-t pt-3 text-sm text-slate-500">Your follow request is pending.</p>)}
+        </section>}
         <form onSubmit={publishPost} className="space-y-3 rounded-2xl border bg-white p-5 shadow-sm"><h2 className="font-semibold">Create a post</h2><textarea value={draft} onChange={e => setDraft(e.target.value)} maxLength={10000} rows={4} placeholder="What would you like to share?" className="w-full rounded-xl border p-3"/><div className="flex items-center justify-between"><span className="text-xs text-slate-500">New posts are reviewed before public display.</span><button disabled={busy || !userId || !draft.trim()} className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Please wait…" : "Publish post"}</button></div></form>
         <section className="space-y-4"><div><h2 className="text-2xl font-bold">Community feed</h2><p className="text-sm text-slate-500">Approved public posts from GLOBORA members.</p></div>
-          {loading ? <p>Loading feed…</p> : posts.length === 0 ? <p className="rounded-2xl border bg-white p-6 text-slate-500">No approved posts yet. Be the first to share something.</p> : posts.map(post => <article key={post.id} className="space-y-4 rounded-2xl border bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div><h3 className="font-semibold">{post.display_name}</h3><time className="text-xs text-slate-500">{new Date(post.created_at).toLocaleString()}</time></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs">Public</span></div><p className="whitespace-pre-wrap break-words">{post.body}</p><div className="flex items-center gap-4 border-y py-2 text-sm"><button disabled={busy || !userId} onClick={() => void toggleLike(post)} className={post.liked ? "font-semibold text-blue-700" : "text-slate-600"}>{post.liked ? "Liked" : "Like"} · {post.likes}</button><span className="text-slate-500">{post.comments.length} comments</span></div><div className="space-y-2">{post.comments.map(comment => <p key={comment.id} className="rounded-xl bg-slate-50 p-3 text-sm">{comment.body}</p>)}</div>{userId && <div className="flex gap-2"><input value={commentDrafts[post.id] || ""} onChange={e => setCommentDrafts(old => ({...old,[post.id]:e.target.value}))} maxLength={5000} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm"/><button disabled={busy || !(commentDrafts[post.id] || "").trim()} onClick={() => void addComment(post)} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Send</button></div>}</article>)}
+          {loading ? <p>Loading feed…</p> : posts.length === 0 ? <p className="rounded-2xl border bg-white p-6 text-slate-500">No approved posts yet. Be the first to share something.</p> : posts.map(post => <article key={post.id} className="space-y-4 rounded-2xl border bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div><h3 className="font-semibold">{post.display_name}</h3><time className="text-xs text-slate-500">{new Date(post.created_at).toLocaleString()}</time></div><div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1 text-xs">Public</span>{userId && userId!==post.author_id && <button onClick={()=>setReportTarget(post.id)} className="text-xs text-rose-600 underline">Report</button>}</div></div><p className="whitespace-pre-wrap break-words">{post.body}</p><div className="flex items-center gap-4 border-y py-2 text-sm"><button disabled={busy || !userId} onClick={() => void toggleLike(post)} className={post.liked ? "font-semibold text-blue-700" : "text-slate-600"}>{post.liked ? "Liked" : "Like"} · {post.likes}</button><span className="text-slate-500">{post.comments.length} comments</span></div><div className="space-y-2">{post.comments.map(comment => <p key={comment.id} className="rounded-xl bg-slate-50 p-3 text-sm">{comment.body}</p>)}</div>{userId && <div className="flex gap-2"><input value={commentDrafts[post.id] || ""} onChange={e => setCommentDrafts(old => ({...old,[post.id]:e.target.value}))} maxLength={5000} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm"/><button disabled={busy || !(commentDrafts[post.id] || "").trim()} onClick={() => void addComment(post)} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Send</button></div>}</article>)}
         </section>
+        {reportTarget && <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"><form onSubmit={submitReport} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-xl"><div className="flex justify-between"><h2 className="text-lg font-bold">Report this post</h2><button type="button" onClick={()=>setReportTarget(null)} aria-label="Close">✕</button></div><label className="grid gap-1 text-sm">Reason<select value={reportReason} onChange={e=>setReportReason(e.target.value)} className="rounded-lg border p-2"><option value="spam">Spam</option><option value="harassment">Harassment</option><option value="impersonation">Impersonation</option><option value="misinformation">Misleading content</option><option value="other">Other</option></select></label><label className="grid gap-1 text-sm">Details<textarea value={reportDetails} onChange={e=>setReportDetails(e.target.value)} maxLength={2000} rows={3} className="rounded-lg border p-2"/></label><button disabled={busy} className="w-full rounded-xl bg-rose-600 py-2.5 font-semibold text-white">Submit report</button></form></div>}
       </div>
     </main>
   );
