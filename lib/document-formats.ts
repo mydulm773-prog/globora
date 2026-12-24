@@ -84,7 +84,7 @@ export async function importDocx(file: File): Promise<string> {
 export async function importPdf(file: File): Promise<string> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const data = new Uint8Array(await file.arrayBuffer());
-  const pdf = await pdfjs.getDocument({ data, isEvalSupported: false, useWorkerFetch: false }).promise;
+  const pdf = await pdfjs.getDocument({ data, isEvalSupported: false, enableScripting: false, useWorkerFetch: false }).promise;
   const pages: string[] = [];
   for (let index = 1; index <= pdf.numPages; index++) {
     const page = await pdf.getPage(index);
