@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import * as cheerio from "cheerio";
 
 export const dynamic = "force-dynamic";
 
@@ -21,50 +20,23 @@ async function duckSearch(q: string) {
   }
 
   const html = await response.text();
-  const $ = cheerio.load(html);
-
-  return $("a.result-link")
-    .map((_, el) => {
-      const link = $(el);
-      let resultUrl = link.attr("href") || "";
-
-      try {
-        const parsed = new URL(resultUrl, "https://lite.duckduckgo.com");
-        resultUrl = parsed.searchParams.get("uddg") || resultUrl;
-        resultUrl = decodeURIComponent(resultUrl);
-      } catch {}
-
-      const description = link
-        .closest("tr")
-        .next("tr")
-        .find(".result-snippet")
-        .text()
-        .trim();
-
-      return {
-        title: link.text().trim(),
-        description,
-        url: resultUrl,
-        source: "DuckDuckGo",
-      };
-    })
-    .get()
-    .filter((item) => {
-      try {
-        const host = new URL(item.url).hostname;
-        return (
-          item.title &&
-          ["http:", "https:"].includes(new URL(item.url).protocol) &&
-          !host.includes("wikipedia.org")
-        );
-      } catch {
-        return false;
-      }
-    })
-    .filter((item, index, all) =>
-      all.findIndex((other) => other.url === item.url) === index
-    )
-    .slice(0, 20);
+  const rows = [...html.matchAll(/<a\\b[^>]*class=["'][^"']*result-link[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  return rows.map((match) => {
+    let resultUrl = match[1] || "";
+    try {
+      const parsed = new URL(resultUrl, "https://lite.duckduckgo.com");
+      resultUrl = parsed.searchParams.get("uddg") || resultUrl;
+      resultUrl = decodeURIComponent(resultUrl);
+    } catch {}
+    const title = (match[2] || "").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").trim();
+    const description = "";
+    return { title, description, url: resultUrl, source: "DuckDuckGo" };
+  }).filter((item) => {
+    try {
+      const parsed = new URL(item.url);
+      return item.title && ["http:", "https:"].includes(parsed.protocol) && !parsed.hostname.includes("wikipedia.org");
+    } catch { return false; }
+  }).filter((item, index, all) => all.findIndex((other) => other.url === item.url) === index).slice(0, 20);
 }
 
 async function webSearch(q: string) {
@@ -147,25 +119,19 @@ async function newsSearch(q: string) {
   if (!response.ok) throw new Error("Google News RSS unavailable");
 
   const xml = await response.text();
-  const $ = cheerio.load(xml, { xmlMode: true });
-
-  return $("item").map((_, element) => {
-    const item = $(element);
-    const title = item.find("title").first().text().trim();
-    const link = item.find("link").first().text().trim();
-    const description = item.find("description").first().text().trim();
-    const date = item.find("pubDate").first().text().trim();
-    const source = item.find("source").first().text().trim();
-
-    return {
-      title,
-      description: description.replace(/<[^>]*>/g, "").slice(0, 400),
-      date,
-      url: link,
-      source: source || "Google News",
-      image: "",
-    };
-  }).get().filter((item) => item.title && item.url).slice(0, 20);
+  const items = xml.match(/<item\\b[\\s\\S]*?<\\/item>/gi) ?? [];
+  const text = (item: string, tag: string) => {
+    const match = item.match(new RegExp("<" + tag + "\\b[^>]*>([\\s\\S]*?)<\\/" + tag + ">", "i"));
+    return (match?.[1] || "").replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").trim();
+  };
+  return items.map((item) => {
+    const title = text(item, "title");
+    const link = text(item, "link");
+    const description = text(item, "description");
+    const date = text(item, "pubDate");
+    const source = text(item, "source");
+    return { title, description: description.slice(0, 400), date, url: link, source: source || "Google News", image: "" };
+  }).filter((item) => item.title && item.url).slice(0, 20);
 }
 function youtubeIdFromUrl(value: string) {
   try {
