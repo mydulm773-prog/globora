@@ -10,7 +10,7 @@ export default function AuthPage() {
   const [password,setPassword]=useState("");
   const [phone,setPhone]=useState("");
   const [otp,setOtp]=useState("");
-  const [step,setStep]=useState<"account"|"email"|"phone">("account");
+  const [step,setStep]=useState<"account"|"email"|"phone"|"done">("account");
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
 
@@ -27,10 +27,15 @@ export default function AuthPage() {
         if(data.session) { setStep("phone"); setNotice("Email account created. Verify your mobile number to finish setup."); }
         else { setStep("email"); setNotice("Confirmation email requested. Open the link sent to your inbox, then return here to verify your mobile number."); }
       } else {
-        const {error}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password});
+        const {data,error}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password});
         if(error) throw error;
-        setStep("phone");
-        setNotice("Signed in with email and password. Verify your mobile number if it is not confirmed yet.");
+        if(data.user.phone_confirmed_at) {
+          setStep("done");
+          setNotice("You are signed in. Your mobile number is already verified.");
+        } else {
+          setStep("phone");
+          setNotice("Signed in with email and password. Complete mobile verification to finish setup.");
+        }
       }
     } catch(err) {setNotice(err instanceof Error?err.message:"Authentication failed.");}
     finally {setBusy(false);}
@@ -53,6 +58,7 @@ export default function AuthPage() {
     try {
       const {error}=await supabase.auth.verifyOtp({phone:phone.replace(/[\s()-]/g,""),token:otp.trim(),type:"phone_change"});
       if(error) throw error;
+      setStep("done");
       setNotice("Phone number verified successfully. Email/password remains your sign-in method.");
     } catch(err) {setNotice(err instanceof Error?err.message:"Phone verification failed.");}
     finally {setBusy(false);}
@@ -65,6 +71,7 @@ export default function AuthPage() {
     {step==="account"&&<><div className="mt-6 flex rounded-xl bg-slate-100 p-1"><button type="button" onClick={()=>setMode("signup")} className={"flex-1 rounded-lg p-2 text-sm "+(mode==="signup"?"bg-white shadow":"")}>Create account</button><button type="button" onClick={()=>setMode("login")} className={"flex-1 rounded-lg p-2 text-sm "+(mode==="login"?"bg-white shadow":"")}>Sign in</button></div><form onSubmit={submitAccount} className="mt-5 space-y-3"><label className="block text-sm font-medium">Email<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-xl border p-3"/></label><label className="block text-sm font-medium">Password<input type="password" required minLength={8} autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-xl border p-3"/></label><button disabled={busy} className="w-full rounded-xl bg-indigo-700 p-3 font-semibold text-white disabled:opacity-50">{busy?"Please wait…":mode==="signup"?"Create account":"Sign in"}</button></form></>}
     {step==="email"&&<div className="mt-6 space-y-3"><p className="rounded-xl bg-indigo-50 p-4 text-sm">Check your email and open the confirmation link. The link must point back to this GLOBORA site.</p><button onClick={()=>{setStep("account");setMode("login");}} className="w-full rounded-xl border p-3">Back to sign in</button></div>}
     {step==="phone"&&<><form onSubmit={sendPhoneOtp} className="mt-6 space-y-3"><label className="block text-sm font-medium">Mobile number (international format)<input type="tel" required placeholder="+8801XXXXXXXXX" value={phone} onChange={e=>setPhone(e.target.value)} className="mt-1 w-full rounded-xl border p-3"/></label><button disabled={busy} className="w-full rounded-xl bg-indigo-700 p-3 font-semibold text-white">Send SMS code</button></form><form onSubmit={verifyPhone} className="mt-4 space-y-3"><label className="block text-sm font-medium">SMS verification code<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,""))} className="mt-1 w-full rounded-xl border p-3"/></label><button disabled={busy||otp.length<6} className="w-full rounded-xl border p-3 font-semibold">Verify phone</button></form></>}
+    {step==="done"&&<div className="mt-6 space-y-3"><p className="rounded-xl bg-emerald-50 p-4 text-sm">Your GLOBORA Account is ready. Email/password is your login method; phone is used only for verification.</p><Link href="/book" className="block w-full rounded-xl bg-indigo-700 p-3 text-center font-semibold text-white">Continue to GLOBORA Book</Link></div>}
     {notice&&<p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm">{notice}</p>}
   </section></main>;
 }
