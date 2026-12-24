@@ -265,18 +265,7 @@ export default function HomePage() {
               {authNotice && <p role="status" className="text-sm text-blue-700">{authNotice}</p>}
               <button type="submit" className="auth-submit">{authMode === "login" ? "Log in to GLOBORA" : "Create my account"} <span>→</span></button>
             </form>
-            {isAuthenticated && <section className="mt-5 rounded-2xl border border-slate-200 p-4">
-              <h3 className="font-semibold">Phone verification</h3>
-              <p className="mt-1 text-sm text-slate-600">{phoneVerified ? "Your phone number is verified." : "Verify your phone number using an SMS code."}</p>
-              {!phoneVerified && <div className="mt-3 space-y-2">
-                <input type="tel" value={authPhone} onChange={e=>setAuthPhone(e.target.value)} placeholder="+8801XXXXXXXXX" className="w-full rounded-lg border p-2"/>
-                {!phoneOtpSent ? <button type="button" onClick={()=>void sendPhoneOtp()} className="auth-submit">Send SMS code</button> : <>
-                  <input inputMode="numeric" maxLength={6} value={phoneOtp} onChange={e=>setPhoneOtp(e.target.value.replace(/\\D/g,""))} placeholder="6-digit code" className="w-full rounded-lg border p-2"/>
-                  <button type="button" onClick={()=>void verifyPhoneOtp()} className="auth-submit">Verify phone</button>
-                </>}
-              </div>}
-              {authNotice && <p role="status" className="mt-2 text-sm text-blue-700">{authNotice}</p>}
-            </section>}
+
             <div className="auth-divider"><span>OR</span></div>
             <button className="google-demo" onClick={() => notify("Google sign-in needs OAuth configuration in the backend.")}><span className="google-g">G</span> Continue with Google</button>
             <p className="auth-terms">By continuing, you agree to our <a href="#terms">Terms</a> and <a href="#privacy">Privacy Policy</a>.</p>
@@ -291,6 +280,18 @@ export default function HomePage() {
 
   return (
     <main className={`app-shell ${active === "Reels" ? "reels-mode" : ""}`}>
+      {!phoneVerified && <section className="mx-auto mt-4 w-full max-w-2xl rounded-xl border border-amber-300 bg-amber-50 p-4 text-slate-900">
+        <h2 className="font-semibold">Verify your phone number</h2>
+        <p className="mt-1 text-sm">Phone verification is required to complete account verification. Your phone is not used as your login name.</p>
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input type="tel" value={authPhone} onChange={e=>setAuthPhone(e.target.value)} placeholder="+8801XXXXXXXXX" className="min-w-0 flex-1 rounded-lg border p-2"/>
+          {!phoneOtpSent ? <button type="button" onClick={()=>void sendPhoneOtp()} className="rounded-lg bg-slate-900 px-4 py-2 text-white">Send SMS code</button> : <>
+            <input inputMode="numeric" maxLength={6} value={phoneOtp} onChange={e=>setPhoneOtp(e.target.value.replace(/\\D/g,""))} placeholder="6-digit code" className="w-full rounded-lg border p-2 sm:w-32"/>
+            <button type="button" onClick={()=>void verifyPhoneOtp()} className="rounded-lg bg-slate-900 px-4 py-2 text-white">Verify phone</button>
+          </>}
+        </div>
+        {authNotice && <p role="status" className="mt-2 text-sm">{authNotice}</p>}
+      </section>}
       <aside className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`}>
         <div className="brand">
           <div className="brand-mark"><Globe2 size={23} strokeWidth={2.4}/></div>
