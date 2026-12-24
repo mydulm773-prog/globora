@@ -5,22 +5,43 @@ import html2canvas from "html2canvas";
 function htmlToBlocks(html: string): Paragraph[] {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   const blocks: Paragraph[] = [];
-  const walk = (node: Node, style: { bold?: boolean; italic?: boolean; underline?: boolean } = {}) => {
+
+  const inlineRuns = (node: Node, style: { bold?: boolean; italic?: boolean; underline?: boolean } = {}): TextRun[] => {
     if (node.nodeType === Node.TEXT_NODE) {
       const value = node.textContent ?? "";
-      if (value) blocks.push(new Paragraph({ children: [new TextRun({ text: value, ...style })] }));
+      return value ? [new TextRun({ text: value, ...style })] : [];
+    }
+    if (!(node instanceof HTMLElement)) return [];
+    const next = {
+      bold: style.bold || node.tagName === "B" || node.tagName === "STRONG",
+      italic: style.italic || node.tagName === "I" || node.tagName === "EM",
+      underline: style.underline || node.tagName === "U",
+    };
+    if (node.tagName === "BR") return [new TextRun({ break: 1 })];
+    return Array.from(node.childNodes).flatMap(child => inlineRuns(child, next));
+  };
+
+  const walkBlock = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent?.trim();
+      if (text) blocks.push(new Paragraph({ text }));
       return;
     }
     if (!(node instanceof HTMLElement)) return;
-    const next = { bold: style.bold || node.tagName === "B" || node.tagName === "STRONG", italic: style.italic || node.tagName === "I" || node.tagName === "EM", underline: style.underline || node.tagName === "U" };
     if (/^H[1-3]$/.test(node.tagName)) {
       const text = node.innerText.trim();
-      if (text) blocks.push(new Paragraph({ text, heading: node.tagName === "H1" ? HeadingLevel.HEADING_1 : node.tagName === "H2" ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3 }));
+      if (text) blocks.push(new Paragraph({
+        text,
+        heading: node.tagName === "H1" ? HeadingLevel.HEADING_1 : node.tagName === "H2" ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3,
+      }));
       return;
     }
-    if (node.tagName === "BR") { blocks.push(new Paragraph({ text: "" })); return; }
+    if (node.tagName === "P") {
+      blocks.push(new Paragraph({ children: inlineRuns(node), spacing: { after: 140 } }));
+      return;
+    }
     if (node.tagName === "LI") {
-      blocks.push(new Paragraph({ children: [new TextRun({ text: "• " + node.innerText.trim(), ...next })], spacing: { after: 100 } }));
+      blocks.push(new Paragraph({ children: [new TextRun({ text: "• " }), ...inlineRuns(node)], spacing: { after: 100 } }));
       return;
     }
     if (node.tagName === "TABLE") {
@@ -30,14 +51,15 @@ function htmlToBlocks(html: string): Paragraph[] {
       });
       return;
     }
-    if (["P", "DIV"].includes(node.tagName) && !node.children.length) {
-      blocks.push(new Paragraph({ children: [new TextRun({ text: node.textContent ?? "", ...next })], spacing: { after: 140 } }));
+    if (node.tagName === "BR") {
+      blocks.push(new Paragraph({ text: "" }));
       return;
     }
-    node.childNodes.forEach(child => walk(child, next));
-    if (["P", "DIV", "UL", "OL"].includes(node.tagName)) blocks.push(new Paragraph({ text: "" }));
+    Array.from(node.childNodes).forEach(walkBlock);
+    if (["DIV", "UL", "OL"].includes(node.tagName)) blocks.push(new Paragraph({ text: "" }));
   };
-  parsed.body.childNodes.forEach(node => walk(node));
+
+  Array.from(parsed.body.childNodes).forEach(walkBlock);
   return blocks.length ? blocks : [new Paragraph({ text: parsed.body.innerText || " " })];
 }
 
