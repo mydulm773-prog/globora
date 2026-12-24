@@ -5,7 +5,7 @@ import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 
 type Profile = { user_id: string; username: string; display_name: string; bio: string; profile_visibility: "private" | "public" };
-type Post = { id: string; author_id: string; body: string; created_at: string; display_name: string; likes: number; liked: boolean; comments: { id: string; body: string; author_id: string }[] };
+type Post = { id: string; author_id: string; body: string; media_path: string | null; created_at: string; display_name: string; likes: number; liked: boolean; comments: { id: string; body: string; author_id: string }[] };
 type FollowRequest = { id: string; requester_id: string; target_id: string; status: string; created_at: string };
 
 export default function GloboraBookPage() {
@@ -16,6 +16,7 @@ export default function GloboraBookPage() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [requests, setRequests] = useState<FollowRequest[]>([]);
   const [draft, setDraft] = useState("");
+  const [postMedia, setPostMedia] = useState<File | null>(null);
   const [bioDraft, setBioDraft] = useState("");
   const [displayDraft, setDisplayDraft] = useState("");
   const [visibilityDraft, setVisibilityDraft] = useState<"private" | "public">("private");
@@ -49,7 +50,7 @@ export default function GloboraBookPage() {
       setProfile(null); setRequests([]);
     }
     const { data: rows, error } = await supabase.schema("globorabook").from("posts")
-      .select("id,author_id,body,created_at")
+      .select("id,author_id,body,media_path,created_at")
       .eq("visibility", "public").eq("moderation_status", "approved")
       .order("created_at", { ascending: false }).limit(50);
     if (error) { setNotice(error.message); setPosts([]); setLoading(false); return; }
@@ -130,13 +131,25 @@ export default function GloboraBookPage() {
 
   async function publishPost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!userId || !draft.trim()) { setNotice("Sign in and write a post first."); return; }
+    if (!userId || (!draft.trim() && !postMedia)) { setNotice("Sign in and add text or media first."); return; }
     setBusy(true);
+    let mediaPath: string | null = null;
+    if (postMedia) {
+      const allowed = ["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm","video/quicktime"];
+      if (!allowed.includes(postMedia.type) || postMedia.size > 100 * 1024 * 1024) {
+        setNotice("Choose a supported image/video up to 100 MB."); setBusy(false); return;
+      }
+      const ext = postMedia.name.split(".").pop()?.replace(/[^a-zA-Z0-9]/g,"") || "bin";
+      mediaPath = userId + "/posts/" + crypto.randomUUID() + "." + ext;
+      const { error: uploadError } = await supabase.storage.from("globora-media").upload(mediaPath, postMedia, { contentType: postMedia.type, upsert: false });
+      if (uploadError) { setNotice(uploadError.message); setBusy(false); return; }
+    }
     const { error } = await supabase.schema("globorabook").from("posts").insert({
-      author_id: userId, body: draft.trim(), visibility: "public", moderation_status: "pending"
+      author_id: userId, body: draft.trim(), media_path: mediaPath, visibility: "public", moderation_status: "pending"
     });
+    if (error && mediaPath) await supabase.storage.from("globora-media").remove([mediaPath]);
     setNotice(error ? error.message : "Post submitted for moderation. It will appear publicly after approval.");
-    if (!error) { setDraft(""); await loadFeed(); }
+    if (!error) { setDraft(""); setPostMedia(null); await loadFeed(); }
     setBusy(false);
   }
 
@@ -205,9 +218,9 @@ export default function GloboraBookPage() {
           {incoming.map(request=><div key={request.id} className="flex items-center justify-between gap-3 border-t pt-3"><span className="text-sm">New follow request</span><div className="flex gap-2"><button disabled={busy} onClick={()=>void respondToFollow(request,"accepted")} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm text-white">Accept</button><button disabled={busy} onClick={()=>void respondToFollow(request,"declined")} className="rounded-lg border px-3 py-2 text-sm">Decline</button></div></div>)}
           {outgoing.map(request=><p key={request.id} className="border-t pt-3 text-sm text-slate-500">Your follow request is pending.</p>)}
         </section>}
-        <form onSubmit={publishPost} className="space-y-3 rounded-2xl border bg-white p-5 shadow-sm"><h2 className="font-semibold">Create a post</h2><textarea value={draft} onChange={e => setDraft(e.target.value)} maxLength={10000} rows={4} placeholder="What would you like to share?" className="w-full rounded-xl border p-3"/><div className="flex items-center justify-between"><span className="text-xs text-slate-500">New posts are reviewed before public display.</span><button disabled={busy || !userId || !draft.trim()} className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Please wait…" : "Publish post"}</button></div></form>
+        <form onSubmit={publishPost} className="space-y-3 rounded-2xl border bg-white p-5 shadow-sm"><h2 className="font-semibold">Create a post</h2><textarea value={draft} onChange={e => setDraft(e.target.value)} maxLength={10000} rows={4} placeholder="What would you like to share?" className="w-full rounded-xl border p-3"/><input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" onChange={e=>setPostMedia(e.target.files?.[0]||null)} className="block w-full text-sm"/>{postMedia&&<p className="text-xs text-slate-500">Attached: {postMedia.name}</p>}<div className="flex items-center justify-between"><span className="text-xs text-slate-500">New posts are reviewed before public display. Media up to 100 MB.</span><button disabled={busy || !userId || (!draft.trim() && !postMedia)} className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Please wait…" : "Publish post"}</button></div></form>
         <section className="space-y-4"><div><h2 className="text-2xl font-bold">Community feed</h2><p className="text-sm text-slate-500">Approved public posts from GLOBORA members.</p></div>
-          {loading ? <p>Loading feed…</p> : posts.length === 0 ? <p className="rounded-2xl border bg-white p-6 text-slate-500">No approved posts yet. Be the first to share something.</p> : posts.map(post => <article key={post.id} className="space-y-4 rounded-2xl border bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div><h3 className="font-semibold">{post.display_name}</h3><time className="text-xs text-slate-500">{new Date(post.created_at).toLocaleString()}</time></div><div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1 text-xs">Public</span>{userId && userId!==post.author_id && <button onClick={()=>setReportTarget(post.id)} className="text-xs text-rose-600 underline">Report</button>}</div></div><p className="whitespace-pre-wrap break-words">{post.body}</p><div className="flex items-center gap-4 border-y py-2 text-sm"><button disabled={busy || !userId} onClick={() => void toggleLike(post)} className={post.liked ? "font-semibold text-blue-700" : "text-slate-600"}>{post.liked ? "Liked" : "Like"} · {post.likes}</button><span className="text-slate-500">{post.comments.length} comments</span></div><div className="space-y-2">{post.comments.map(comment => <p key={comment.id} className="rounded-xl bg-slate-50 p-3 text-sm">{comment.body}</p>)}</div>{userId && <div className="flex gap-2"><input value={commentDrafts[post.id] || ""} onChange={e => setCommentDrafts(old => ({...old,[post.id]:e.target.value}))} maxLength={5000} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm"/><button disabled={busy || !(commentDrafts[post.id] || "").trim()} onClick={() => void addComment(post)} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Send</button></div>}</article>)}
+          {loading ? <p>Loading feed…</p> : posts.length === 0 ? <p className="rounded-2xl border bg-white p-6 text-slate-500">No approved posts yet. Be the first to share something.</p> : posts.map(post => <article key={post.id} className="space-y-4 rounded-2xl border bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div><h3 className="font-semibold">{post.display_name}</h3><time className="text-xs text-slate-500">{new Date(post.created_at).toLocaleString()}</time></div><div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1 text-xs">Public</span>{userId && userId!==post.author_id && <button onClick={()=>setReportTarget(post.id)} className="text-xs text-rose-600 underline">Report</button>}</div></div><p className="whitespace-pre-wrap break-words">{post.body}</p>{post.media_path&&<button onClick={async()=>{const {data,error}=await supabase.storage.from("globora-media").createSignedUrl(post.media_path!,300);if(error)setNotice(error.message);else if(data?.signedUrl)window.open(data.signedUrl,"_blank","noopener,noreferrer");}} className="text-sm text-blue-700 underline">Open attached media</button>}<div className="flex items-center gap-4 border-y py-2 text-sm"><button disabled={busy || !userId} onClick={() => void toggleLike(post)} className={post.liked ? "font-semibold text-blue-700" : "text-slate-600"}>{post.liked ? "Liked" : "Like"} · {post.likes}</button><span className="text-slate-500">{post.comments.length} comments</span></div><div className="space-y-2">{post.comments.map(comment => <p key={comment.id} className="rounded-xl bg-slate-50 p-3 text-sm">{comment.body}</p>)}</div>{userId && <div className="flex gap-2"><input value={commentDrafts[post.id] || ""} onChange={e => setCommentDrafts(old => ({...old,[post.id]:e.target.value}))} maxLength={5000} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm"/><button disabled={busy || !(commentDrafts[post.id] || "").trim()} onClick={() => void addComment(post)} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Send</button></div>}</article>)}
         </section>
         {reportTarget && <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"><form onSubmit={submitReport} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-xl"><div className="flex justify-between"><h2 className="text-lg font-bold">Report this post</h2><button type="button" onClick={()=>setReportTarget(null)} aria-label="Close">✕</button></div><label className="grid gap-1 text-sm">Reason<select value={reportReason} onChange={e=>setReportReason(e.target.value)} className="rounded-lg border p-2"><option value="spam">Spam</option><option value="harassment">Harassment</option><option value="impersonation">Impersonation</option><option value="misinformation">Misleading content</option><option value="other">Other</option></select></label><label className="grid gap-1 text-sm">Details<textarea value={reportDetails} onChange={e=>setReportDetails(e.target.value)} maxLength={2000} rows={3} className="rounded-lg border p-2"/></label><button disabled={busy} className="w-full rounded-xl bg-rose-600 py-2.5 font-semibold text-white">Submit report</button></form></div>}
       </div>
