@@ -9,7 +9,7 @@ function htmlToBlocks(html: string): Paragraph[] {
   const inlineRuns = (node: Node, style: { bold?: boolean; italic?: boolean; underline?: boolean } = {}): TextRun[] => {
     if (node.nodeType === Node.TEXT_NODE) {
       const value = node.textContent ?? "";
-      return value ? [new TextRun({ text: value, bold: style.bold, italic: style.italic, underline: style.underline ? { type: "single" } : undefined })] : [];
+      return value ? [new TextRun({ text: value, bold: style.bold, italics: style.italic, underline: style.underline ? { type: "single" } : undefined })] : [];
     }
     if (!(node instanceof HTMLElement)) return [];
     const next = {
