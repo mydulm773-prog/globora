@@ -77,7 +77,7 @@ export default function BookSettingsPage() {
     e.preventDefault();setBusy(true);
     const {error}=await supabase.auth.updateUser({password:newPassword});
     setNotice(error?error.message:"Password updated successfully. Use the new password next time you sign in.");
-    if(!error){setCurrentPassword("");setNewPassword("")}
+    if(!error){setNewPassword("")}
     setBusy(false);
   }
   async function unblock(id:string){
