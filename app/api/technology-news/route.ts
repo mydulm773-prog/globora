@@ -124,15 +124,14 @@ async function getArticleImage(url: string): Promise<string> {
     });
     if (!response.ok) return "";
     const html = await response.text();
-    const meta = (key: string, attribute: "property" | "name") => {
-      const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const tag = html.match(new RegExp("<meta\\b(?=[^>]*\\b" + attribute + "=[\\"']" + escaped + "[\\"'])(?=[^>]*\\bcontent=[\\"']([^\\"']+)[\\"'])[^>]*>", "i"));
-      return tag?.[1] || "";
-    };
-    const candidate = meta("og:image", "property") || meta("twitter:image", "name") ||
-      html.match(/<link\b(?=[^>]*\brel=["']image_src["'])(?=[^>]*\bhref=["']([^"']+)["'])[^>]*>/i)?.[1] ||
-      html.match(/<article\b[\s\S]*?<img\b[^>]*\bsrc=["']([^"']+)["']/i)?.[1] ||
-      html.match(/<article\b[\s\S]*?<img\b[^>]*\bdata-src=["']([^"']+)["']/i)?.[1] || "";
+    const candidate =
+      html.match(/<meta\\b[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["'][^>]*>/i)?.[1] ||
+      html.match(/<meta\\b[^>]*content=["']([^"']+)["'][^>]*property=["']og:image["'][^>]*>/i)?.[1] ||
+      html.match(/<meta\\b[^>]*name=["']twitter:image["'][^>]*content=["']([^"']+)["'][^>]*>/i)?.[1] ||
+      html.match(/<meta\\b[^>]*content=["']([^"']+)["'][^>]*name=["']twitter:image["'][^>]*>/i)?.[1] ||
+      html.match(/<link\\b[^>]*rel=["']image_src["'][^>]*href=["']([^"']+)["'][^>]*>/i)?.[1] ||
+      html.match(/<article\\b[\\s\\S]*?<img\\b[^>]*\\bsrc=["']([^"']+)["']/i)?.[1] ||
+      html.match(/<article\\b[\\s\\S]*?<img\\b[^>]*\\bdata-src=["']([^"']+)["']/i)?.[1] || "";
     if (!candidate) return "";
     const imageUrl = new URL(candidate, response.url);
     return ["http:", "https:"].includes(imageUrl.protocol) ? imageUrl.toString() : "";
