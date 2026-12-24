@@ -240,7 +240,7 @@ export default function GloboraBookPage() {
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b bg-white"><div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4"><Link href="/" className="text-xl font-bold">GLOBORA <span className="text-blue-600">Book</span></Link><nav className="flex gap-4 text-sm"><Link href="/messages" className="text-blue-700">Messages</Link><Link href="/notifications" className="text-blue-700">Notifications</Link><Link href="/auth">Account</Link></nav></div></header>
+      <header className="border-b bg-white"><div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4"><Link href="/" className="text-xl font-bold">GLOBORA <span className="text-blue-600">Book</span></Link><nav className="flex gap-4 text-sm"><Link href="/messages" className="text-blue-700">Messages</Link><Link href="/notifications" className="text-blue-700">Notifications</Link><Link href="/book/settings" className="text-blue-700">Settings</Link><Link href="/auth">Account</Link></nav></div></header>
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-8">
         <section className="rounded-3xl bg-gradient-to-r from-blue-950 to-indigo-800 p-7 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-blue-200">GLOBORA social</p><h1 className="mt-2 text-3xl font-bold">Share what matters.</h1><p className="mt-2 text-blue-100">Posts, profiles, follow requests and community—connected to your GLOBORA account.</p></section>
         {notice && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm">{notice}</p>}
