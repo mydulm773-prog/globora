@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { supabase } from "../../../lib/supabase";
+import { supabase } from "../../../../lib/supabase";
 
 type PayRequest = {id:string;payee_id:string;amount_minor:number;currency:string;purpose:string;status:string;created_at:string};
 type PayRecord = {id:string;payee_id:string;amount_minor:number;currency:string;purpose:string;status:string;external_reference:string|null;created_at:string};
