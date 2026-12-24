@@ -67,6 +67,12 @@ with check (
   )
 );
 
+drop policy if exists book_post_comments_admin_review on globorabook.post_comments;
+create policy book_post_comments_admin_review on globorabook.post_comments
+for all to authenticated
+using ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+with check ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+
 create index if not exists book_post_likes_user_idx on globorabook.post_likes(user_id, created_at desc);
 create index if not exists book_post_comments_post_idx on globorabook.post_comments(post_id, created_at desc);
 
@@ -217,6 +223,8 @@ create index if not exists radin_service_inquiries_requester_idx on globoradin.s
 grant usage on schema globorabook, globoradin to authenticated;
 grant select, insert, delete on globorabook.post_likes to authenticated;
 grant select, insert on globorabook.post_comments to authenticated;
-grant select, insert, update on globoradin.job_applications to authenticated;
+grant select, insert on globoradin.job_applications to authenticated;
+grant update (status) on globoradin.job_applications to authenticated;
 grant select, insert, update, delete on globoradin.services to authenticated;
-grant select, insert, update on globoradin.service_inquiries to authenticated;
+grant select, insert on globoradin.service_inquiries to authenticated;
+grant update (status) on globoradin.service_inquiries to authenticated;
