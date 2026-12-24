@@ -223,6 +223,8 @@ create index if not exists radin_service_inquiries_requester_idx on globoradin.s
 grant usage on schema globorabook, globoradin to authenticated;
 grant select, insert, delete on globorabook.post_likes to authenticated;
 grant select, insert on globorabook.post_comments to authenticated;
+-- RLS restricts moderation_status updates to users with app_metadata.role = 'admin'.
+grant update (moderation_status) on globorabook.post_comments to authenticated;
 grant select, insert on globoradin.job_applications to authenticated;
 grant update (status) on globoradin.job_applications to authenticated;
 grant select, insert, update, delete on globoradin.services to authenticated;
