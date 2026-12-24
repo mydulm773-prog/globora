@@ -9,6 +9,8 @@ type Campaign = { id:string; name:string; placement:string; status:string; budge
 type Ledger = { id:string; source_type:string; gross_minor:number; platform_fee_minor:number; net_minor:number; currency:string; status:string; created_at:string };
 type Withdrawal = { id:string; amount_minor:number; currency:string; status:string; lock_reason:string; created_at:string };
 type Allocation = { id:string; amount_minor:number; currency:string; status:string; created_at:string; admin_note:string|null };
+type Review = { id:string; feature:string; status:string };
+type AffiliateLink = { id:string; label:string; destination_url:string; tracking_code:string; status:string };
 const features = [
   ["creator_ads","Feed ও Post Ads"],["video_ads","Video Ads ও Reels Monetization"],["gifts","Stars ও Gifts"],
   ["subscriptions","Monthly Creator Subscriptions"],["sponsored_posts","Sponsored Posts"],["business_page","Business Promotion ও Page Monetization"],
@@ -23,8 +25,8 @@ export default function BookMonetizationPage(){
  const [ledger,setLedger]=useState<Ledger[]>([]);
  const [withdrawals,setWithdrawals]=useState<Withdrawal[]>([]);
  const [allocations,setAllocations]=useState<Allocation[]>([]);
- const [reviews,setReviews]=useState<any[]>([]);
- const [links,setLinks]=useState<any[]>([]);
+ const [reviews,setReviews]=useState<Review[]>([]);
+ const [links,setLinks]=useState<AffiliateLink[]>([]);
  const [campaignName,setCampaignName]=useState("");
  const [placement,setPlacement]=useState("feed");
  const [affiliateLabel,setAffiliateLabel]=useState("");
