@@ -111,7 +111,7 @@ export async function importPdf(file: File): Promise<string> {
   for (let index = 1; index <= pdf.numPages; index++) {
     const page = await pdf.getPage(index);
     const text = await page.getTextContent();
-    const line = text.items.map((item: { str?: string }) => item.str ?? "").join(" ");
+    const line = text.items.map(item => ("str" in item ? item.str : "")).join(" ");
     pages.push("<p>" + escapeHtml(line) + "</p>");
   }
   return pages.join("") || "<p>PDF-এ extract করা যায় এমন text পাওয়া যায়নি। Scanned PDF-এর OCR এখনো নেই।</p>";
