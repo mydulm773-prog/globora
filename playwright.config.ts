@@ -9,7 +9,7 @@ export default defineConfig({
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "android-chromium", use: { ...devices["Pixel 7"] } }
   ],
-  webServer: {
+  webServer: process.env.BASE_URL ? undefined : {
     command: "npm run start",
     url: "http://127.0.0.1:3000",
     reuseExistingServer: !process.env.CI,
