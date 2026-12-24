@@ -84,6 +84,11 @@ export async function importDocx(file: File): Promise<string> {
 
 export async function importPdf(file: File): Promise<string> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  // Explicitly configure the bundled worker for desktop and mobile browsers.
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+    "pdfjs-dist/legacy/build/pdf.worker.mjs",
+    import.meta.url,
+  ).toString();
   const data = new Uint8Array(await file.arrayBuffer());
   const pdf = await pdfjs.getDocument({ data, useWorkerFetch: false }).promise;
   const pages: string[] = [];
