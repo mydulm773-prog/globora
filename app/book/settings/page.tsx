@@ -9,6 +9,7 @@ type Settings = {
   activity_notifications: boolean; theme: "light"|"dark"|"system"; language: "en"|"bn";
 };
 type Blocked = { blocked_id: string; created_at: string; username: string|null; display_name: string|null };
+type MfaFactorView = { id: string; friendly_name?: string|null; factor_type: string; status: string };
 const defaults: Settings = { email_notifications:true, follow_notifications:true, message_notifications:true, activity_notifications:true, theme:"system", language:"en" };
 
 export default function BookSettingsPage() {
@@ -18,8 +19,8 @@ export default function BookSettingsPage() {
   const [settings,setSettings]=useState<Settings>(defaults);
   const [blocks,setBlocks]=useState<Blocked[]>([]);
   const [newEmail,setNewEmail]=useState("");
-  const [currentPassword,setCurrentPassword]=useState("");
-  const [mfaFactors,setMfaFactors]=useState<any[]>([]);
+  
+  const [mfaFactors,setMfaFactors]=useState<MfaFactorView[]>([]);
   const [mfaFactorId,setMfaFactorId]=useState("");
   const [mfaQr,setMfaQr]=useState("");
   const [mfaSecret,setMfaSecret]=useState("");
