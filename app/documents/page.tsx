@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { exportDocx, exportPdf, importDocx, importPdf } from "@/lib/document-formats";
 
 const starter = "<h1 style='text-align:center'>নতুন ডকুমেন্ট</h1><p>এখানে আপনার লেখা শুরু করুন। বাংলা ও English—দুই ভাষাতেই লিখতে পারবেন।</p><p><br></p>";
 const templates: Record<string, string> = {
@@ -69,19 +70,22 @@ export default function DocumentsPage() {
     download(blob, safeName(name) + ".txt");
     setStatus("TXT ফাইল তৈরি হয়েছে");
   }
-  function saveWord() {
-    const html = editor.current?.innerHTML ?? "";
-    const source = `<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;line-height:1.55}table{border-collapse:collapse;width:100%}td,th{border:1px solid #777;padding:7px}h1,h2{color:#19345f}</style></head><body>${html}</body></html>`;
-    download(new Blob(["\ufeff", source], { type: "application/msword" }), safeName(name) + ".doc");
-    setStatus("Word-compatible DOC ফাইল তৈরি হয়েছে");
+  async function saveWord() {
+    try {
+      await exportDocx(editor.current?.innerHTML ?? "", safeName(name) + ".docx");
+      setStatus("প্রকৃত OOXML DOCX ফাইল তৈরি হয়েছে");
+    } catch (error) {
+      setStatus("DOCX তৈরি ব্যর্থ: " + (error instanceof Error ? error.message : "অজানা সমস্যা"));
+    }
   }
-  function printPdf() {
-    const html = editor.current?.innerHTML ?? "";
-    const w = window.open("", "_blank");
-    if (!w) { setStatus("পপ-আপ অনুমতি দিন, তারপর PDF তৈরি করুন"); return; }
-    w.document.write(`<!doctype html><html><head><title>${escapeHtml(name)}</title><meta charset="utf-8"><style>@page{size:${paper} ${orientation};margin:20mm}body{font-family:Arial,sans-serif;font-size:12pt;line-height:1.55;color:#17243b}table{border-collapse:collapse;width:100%}td,th{border:1px solid #555;padding:7px}img{max-width:100%}</style></head><body>${html}<script>window.onload=()=>window.print()<\/script></body></html>`);
-    w.document.close();
-    setStatus("Print ডায়ালগে Save as PDF নির্বাচন করুন");
+  async function printPdf() {
+    if (!editor.current) return;
+    try {
+      await exportPdf(editor.current, safeName(name) + ".pdf", paper, orientation as "portrait" | "landscape");
+      setStatus("PDF সরাসরি তৈরি ও ডাউনলোড হয়েছে");
+    } catch (error) {
+      setStatus("PDF তৈরি ব্যর্থ: " + (error instanceof Error ? error.message : "অজানা সমস্যা"));
+    }
   }
   async function openFile(file?: File) {
     if (!file) return;
@@ -95,8 +99,22 @@ export default function DocumentsPage() {
       const parsed = new DOMParser().parseFromString(raw, "text/html");
       editor.current!.innerHTML = parsed.body.innerHTML || raw;
       setStatus("HTML/Word-compatible DOC ফাইল খোলা হয়েছে");
+    } else if (ext === "docx") {
+      try {
+        editor.current!.innerHTML = await importDocx(file);
+        setStatus("DOCX import হয়েছে; কিছু advanced layout/formatting পরিবর্তিত হতে পারে");
+      } catch (error) {
+        setStatus("DOCX import ব্যর্থ: " + (error instanceof Error ? error.message : "অজানা সমস্যা"));
+      }
+    } else if (ext === "pdf") {
+      try {
+        editor.current!.innerHTML = await importPdf(file);
+        setStatus("PDF text import হয়েছে; scanned PDF-এর OCR সমর্থিত নয়");
+      } catch (error) {
+        setStatus("PDF import ব্যর্থ: " + (error instanceof Error ? error.message : "অজানা সমস্যা"));
+      }
     } else {
-      setStatus("এই সংস্করণে DOCX ও PDF সরাসরি import এখনো সমর্থিত নয়। TXT, HTML ও DOC ফাইল খুলতে পারবেন।");
+      setStatus("এই ফাইল ফরম্যাট সমর্থিত নয়।");
     }
   }
   function download(blob: Blob, filename: string) {
@@ -112,14 +130,14 @@ export default function DocumentsPage() {
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-3"><Link href="/" className="grid h-10 w-10 place-items-center rounded-xl bg-blue-600 text-xl font-black text-white">G</Link><div><b className="block text-sm tracking-wide">GLOBORA DOCUMENTS</b><span className="text-xs text-slate-500">বাংলা ও English document workspace</span></div></div>
-        <div className="flex flex-wrap gap-2"><button onClick={() => picker.current?.click()} className="rounded-lg border px-3 py-2 text-xs font-semibold">Open file</button><button onClick={saveText} className="rounded-lg border px-3 py-2 text-xs font-semibold">TXT</button><button onClick={saveWord} className="rounded-lg border px-3 py-2 text-xs font-semibold">Word DOC</button><button onClick={printPdf} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white">Export PDF</button><input ref={picker} hidden type="file" accept=".txt,.md,.html,.htm,.doc,.docx,.pdf" onChange={e => openFile(e.target.files?.[0])}/></div>
+        <div className="flex flex-wrap gap-2"><button onClick={() => picker.current?.click()} className="rounded-lg border px-3 py-2 text-xs font-semibold">Open file</button><button onClick={saveText} className="rounded-lg border px-3 py-2 text-xs font-semibold">TXT</button><button onClick={saveWord} className="rounded-lg border px-3 py-2 text-xs font-semibold">Word DOCX</button><button onClick={printPdf} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white">Export PDF</button><input ref={picker} hidden type="file" accept=".txt,.md,.html,.htm,.doc,.docx,.pdf" onChange={e => openFile(e.target.files?.[0])}/></div>
       </div>
     </header>
     <div className="mx-auto grid max-w-[1440px] gap-4 px-3 py-5 lg:grid-cols-[230px_minmax(0,1fr)]">
       <aside className="space-y-4">
         <section className="rounded-2xl border border-slate-200 bg-white p-4"><h2 className="mb-3 text-sm font-bold">Document templates</h2><div className="grid gap-2">{[["letter","বাংলা অফিসিয়াল চিঠি"],["cv","CV / Resume"],["report","Report / Project"]].map(([key,label])=><button key={key} onClick={()=>{editor.current!.innerHTML=templates[key];setName(label);setStatus("Template লোড হয়েছে");}} className="rounded-lg border border-slate-200 px-3 py-3 text-left text-xs font-semibold hover:border-blue-400 hover:bg-blue-50">{label}</button>)}</div></section>
         <section className="rounded-2xl border border-slate-200 bg-white p-4"><h2 className="mb-3 text-sm font-bold">Page setup</h2><label className="mb-1 block text-xs text-slate-500">Paper size</label><select value={paper} onChange={e=>setPaper(e.target.value)} className="mb-3 w-full rounded-lg border p-2 text-sm"><option>A4</option><option>Letter</option><option>Legal</option></select><label className="mb-1 block text-xs text-slate-500">Orientation</label><select value={orientation} onChange={e=>setOrientation(e.target.value)} className="w-full rounded-lg border p-2 text-sm"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></section>
-        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900"><b>ফাইল সমর্থন</b><p className="mt-1">TXT, Markdown, HTML ও Word-compatible DOC import/export আছে। PDF তৈরি browser-এর Print → Save as PDF দিয়ে হবে। Autosave এই ডিভাইসের browser storage-এ থাকে; cloud sync নয়। DOCX/PDF import এখনো সমর্থিত নয়।</p></section>
+        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900"><b>ফাইল সমর্থন</b><p className="mt-1">TXT, Markdown, HTML ও Word-compatible DOC import/export আছে। DOCX ফাইল OOXML হিসেবে তৈরি হয়। PDF সরাসরি export হয়। DOCX/PDF text import আছে; scanned PDF OCR এবং কিছু জটিল Word layout এখনো সীমিত। Autosave এই ডিভাইসের browser storage-এ থাকে; cloud sync নয়।</p></section>
       </aside>
       <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3"><input value={name} onChange={e=>setName(e.target.value)} aria-label="Document name" className="mr-auto min-w-[160px] rounded-md border px-3 py-2 text-sm font-semibold"/><select value={font} onChange={e=>{setFont(e.target.value);command("fontName",e.target.value)}} className="rounded-md border px-2 py-2 text-xs"><option>Arial</option><option>Times New Roman</option><option>Georgia</option><option>Tahoma</option></select><select value={size} onChange={e=>{setSize(e.target.value);command("fontSize",e.target.value==="10pt"?"2":e.target.value==="12pt"?"3":e.target.value==="14pt"?"4":e.target.value==="18pt"?"5":"6")}} className="rounded-md border px-2 py-2 text-xs"><option>10pt</option><option>12pt</option><option>14pt</option><option>18pt</option><option>24pt</option></select><button onClick={()=>command("bold")} className="rounded-md border px-3 py-2 text-xs font-black">B</button><button onClick={()=>command("italic")} className="rounded-md border px-3 py-2 text-xs italic">I</button><button onClick={()=>command("underline")} className="rounded-md border px-3 py-2 text-xs underline">U</button><button onClick={()=>command("justifyLeft")} className="rounded-md border px-3 py-2 text-xs">Left</button><button onClick={()=>command("justifyCenter")} className="rounded-md border px-3 py-2 text-xs">Center</button><button onClick={()=>command("justifyRight")} className="rounded-md border px-3 py-2 text-xs">Right</button><button onClick={()=>command("insertUnorderedList")} className="rounded-md border px-3 py-2 text-xs">• List</button><button onClick={()=>command("insertOrderedList")} className="rounded-md border px-3 py-2 text-xs">1. List</button><button onClick={()=>insert("<h2>নতুন শিরোনাম</h2>")} className="rounded-md border px-3 py-2 text-xs">Heading</button><button onClick={()=>insert("<table><tr><th>শিরোনাম ১</th><th>শিরোনাম ২</th></tr><tr><td>তথ্য</td><td>তথ্য</td></tr></table><p></p>")} className="rounded-md border px-3 py-2 text-xs">Insert table</button></div>
