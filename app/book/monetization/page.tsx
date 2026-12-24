@@ -21,7 +21,8 @@ export default function BookMonetizationPage(){
  const [creator,setCreator]=useState<Creator|null>(null);
  const [campaigns,setCampaigns]=useState<Campaign[]>([]);
  const [ledger,setLedger]=useState<Ledger[]>([]);
- const [withdrawals,setWithdrawals]=useState<Withdrawal[]>([]);\n const [allocations,setAllocations]=useState<Allocation[]>([]);
+ const [withdrawals,setWithdrawals]=useState<Withdrawal[]>([]);
+ const [allocations,setAllocations]=useState<Allocation[]>([]);
  const [reviews,setReviews]=useState<any[]>([]);
  const [links,setLinks]=useState<any[]>([]);
  const [campaignName,setCampaignName]=useState("");
@@ -41,7 +42,8 @@ export default function BookMonetizationPage(){
    supabase.schema("globorabook").from("revenue_ledger").select("id,source_type,gross_minor,platform_fee_minor,net_minor,currency,status,created_at").eq("creator_id",id).order("created_at",{ascending:false}).limit(100),
    supabase.schema("globorabook").from("withdrawal_requests").select("id,amount_minor,currency,status,lock_reason,created_at").eq("user_id",id).order("created_at",{ascending:false}),
    supabase.schema("globorabook").from("monetization_reviews").select("*").eq("user_id",id).order("created_at",{ascending:false}),
-   supabase.schema("globorabook").from("affiliate_links").select("*").eq("owner_id",id).order("created_at",{ascending:false})
+   supabase.schema("globorabook").from("affiliate_links").select("*").eq("owner_id",id).order("created_at",{ascending:false}),
+   supabase.schema("globorabook").from("creator_payout_allocations").select("id,amount_minor,currency,status,created_at,admin_note").eq("creator_id",id).order("created_at",{ascending:false})
   ]);
   const errors=[c.error,a.error,l.error,w.error,r.error,f.error,p.error].filter(Boolean);
   if(errors.length){setNotice(errors.map(x=>x!.message).join(" · "));return;}
