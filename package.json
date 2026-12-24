@@ -14,7 +14,6 @@
     "@supabase/supabase-js": "^2.119.2",
     "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "^3.0.1",
-    "cheerio": "^1.2.0",
     "js-tiktoken": "^1.0.21",
     "lucide-react": "^0.468.0",
     "next": "^15.5.31",
@@ -40,10 +39,6 @@
     "@playwright/test": "^1.58.2"
   },
   "overrides": {
-    "postcss": "$postcss",
-    "domutils": "3.2.2",
-    "parse5": "8.1.1",
-    "parse5-htmlparser2-tree-adapter": "8.0.2",
-    "parse5-parser-stream": "8.1.1"
+    "postcss": "$postcss"
   }
 }
