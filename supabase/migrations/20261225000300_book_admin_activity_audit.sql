@@ -62,12 +62,12 @@ begin
     v_type := 'follow_accepted';
     v_entity := new.id;
   else
-    return coalesce(new, old);
+    return new;
   end if;
 
   insert into globorabook.admin_activity_events(actor_id,event_type,target_user_id,entity_id)
   values(v_actor,v_type,v_target,v_entity);
-  return coalesce(new, old);
+  return new;
 end;
 $$;
 
