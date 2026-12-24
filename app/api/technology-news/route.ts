@@ -53,7 +53,7 @@ type Story = {
 };
 
 function decodeEntities(value: string): string {
-  return value.replace(/&(#x[0-9a-f]+|#\\d+|amp|lt|gt|quot|apos);/gi, (entity, code: string) => {
+  return value.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (entity, code: string) => {
     const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
     if (code[0] !== "#") return named[code.toLowerCase()] ?? entity;
     const number = code[1]?.toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
@@ -62,22 +62,22 @@ function decodeEntities(value: string): string {
 }
 
 function tagText(source: string, tag: string): string {
-  const escaped = tag.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
-  const match = source.match(new RegExp("<" + escaped + "(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/" + escaped + "\\\\s*>", "i"));
-  return match ? decodeEntities(match[1].replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1").replace(/<[^>]*>/g, "").trim()) : "";
+  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = source.match(new RegExp("<" + escaped + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + escaped + "\\s*>", "i"));
+  return match ? decodeEntities(match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]*>/g, "").trim()) : "";
 }
 
 function extractFeedImage(item: string): string {
   const candidates = [
-    item.match(/<(?:media:content|media:thumbnail)\\b[^>]*\\burl=["']([^"']+)["']/i)?.[1],
-    item.match(/<enclosure\\b(?=[^>]*\\btype=["']image\\/)[^>]*\\burl=["']([^"']+)["']/i)?.[1],
+    item.match(/<(?:media:content|media:thumbnail)\b[^>]*\burl=["']([^"']+)["']/i)?.[1],
+    item.match(/<enclosure\b(?=[^>]*\btype=["']image\/)[^>]*\burl=["']([^"']+)["']/i)?.[1],
   ];
   for (const candidate of candidates) {
-    if (candidate && /^https?:\\/\\//i.test(candidate)) return decodeEntities(candidate);
+    if (candidate && /^https?:\/\//i.test(candidate)) return decodeEntities(candidate);
   }
   const rawDescription = tagText(item, "description");
-  const image = rawDescription.match(/<img\\b[^>]*\\b(?:src|data-src)=["']([^"']+)["']/i)?.[1] || "";
-  return /^https?:\\/\\//i.test(image) ? image : "";
+  const image = rawDescription.match(/<img\b[^>]*\b(?:src|data-src)=["']([^"']+)["']/i)?.[1] || "";
+  return /^https?:\/\//i.test(image) ? image : "";
 }
 
 async function fetchChannel(channel: Channel, topicQuery: string, category: string): Promise<Story[]> {
@@ -95,7 +95,7 @@ async function fetchChannel(channel: Channel, topicQuery: string, category: stri
   if (!response.ok) return [];
 
   const xml = await response.text();
-  const items = xml.match(/<item\\b[\\s\\S]*?<\\/item>/gi) ?? [];
+  const items = xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? [];
   return items.map((item) => {
     const title = tagText(item, "title");
     const url = tagText(item, "link");
@@ -125,14 +125,14 @@ async function getArticleImage(url: string): Promise<string> {
     if (!response.ok) return "";
     const html = await response.text();
     const meta = (key: string, attribute: "property" | "name") => {
-      const escaped = key.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
-      const tag = html.match(new RegExp("<meta\\\\b(?=[^>]*\\\\b" + attribute + "=[\\\"']" + escaped + "[\\\"'])(?=[^>]*\\\\bcontent=[\\\"']([^\\\"']+)[\\\"'])[^>]*>", "i"));
+      const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const tag = html.match(new RegExp("<meta\\b(?=[^>]*\\b" + attribute + "=[\\"']" + escaped + "[\\"'])(?=[^>]*\\bcontent=[\\"']([^\\"']+)[\\"'])[^>]*>", "i"));
       return tag?.[1] || "";
     };
     const candidate = meta("og:image", "property") || meta("twitter:image", "name") ||
-      html.match(/<link\\b(?=[^>]*\\brel=["']image_src["'])(?=[^>]*\\bhref=["']([^"']+)["'])[^>]*>/i)?.[1] ||
-      html.match(/<article\\b[\\s\\S]*?<img\\b[^>]*\\bsrc=["']([^"']+)["']/i)?.[1] ||
-      html.match(/<article\\b[\\s\\S]*?<img\\b[^>]*\\bdata-src=["']([^"']+)["']/i)?.[1] || "";
+      html.match(/<link\b(?=[^>]*\brel=["']image_src["'])(?=[^>]*\bhref=["']([^"']+)["'])[^>]*>/i)?.[1] ||
+      html.match(/<article\b[\s\S]*?<img\b[^>]*\bsrc=["']([^"']+)["']/i)?.[1] ||
+      html.match(/<article\b[\s\S]*?<img\b[^>]*\bdata-src=["']([^"']+)["']/i)?.[1] || "";
     if (!candidate) return "";
     const imageUrl = new URL(candidate, response.url);
     return ["http:", "https:"].includes(imageUrl.protocol) ? imageUrl.toString() : "";
