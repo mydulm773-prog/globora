@@ -1,7 +1,4 @@
 import { NextResponse } from "next/server";
-import * as cheerio from "cheerio";
-import type { Cheerio } from "cheerio";
-import type { AnyNode } from "domhandler";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -55,22 +52,32 @@ type Story = {
   region: "Bangladesh" | "International";
 };
 
-function extractFeedImage(item: Cheerio<AnyNode>): string {
+function decodeEntities(value: string): string {
+  return value.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (entity, code: string) => {
+    const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+    if (code[0] !== "#") return named[code.toLowerCase()] ?? entity;
+    const number = code[1]?.toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+    return Number.isFinite(number) ? String.fromCodePoint(number) : entity;
+  });
+}
+
+function tagText(source: string, tag: string): string {
+  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = source.match(new RegExp("<" + escaped + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + escaped + "\\s*>", "i"));
+  return match ? decodeEntities(match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]*>/g, "").trim()) : "";
+}
+
+function extractFeedImage(item: string): string {
   const candidates = [
-    item.find("media\\:content").first().attr("url"),
-    item.find("media\\:thumbnail").first().attr("url"),
-    item.find("enclosure[type^='image/']").first().attr("url"),
+    item.match(/<(?:media:content|media:thumbnail)\b[^>]*\burl=["']([^"']+)["']/i)?.[1],
+    item.match(/<enclosure\b(?=[^>]*\btype=["']image\/)[^>]*\burl=["']([^"']+)["']/i)?.[1],
   ];
   for (const candidate of candidates) {
-    if (candidate && /^https?:\/\//i.test(candidate)) return candidate;
+    if (candidate && /^https?:\/\//i.test(candidate)) return decodeEntities(candidate);
   }
-
-  const rawDescription = item.find("description").first().text();
-  const decodedDescription = cheerio.load(rawDescription).text();
-  const imageMatch = decodedDescription.match(/<img[^>]+(?:src|data-src)=["']([^"']+)["']/i);
-  const descriptionImage = imageMatch?.[1] || "";
-  if (descriptionImage && /^https?:\/\//i.test(descriptionImage)) return descriptionImage;
-  return "";
+  const rawDescription = tagText(item, "description");
+  const image = rawDescription.match(/<img\b[^>]*\b(?:src|data-src)=["']([^"']+)["']/i)?.[1] || "";
+  return /^https?:\/\//i.test(image) ? image : "";
 }
 
 async function fetchChannel(channel: Channel, topicQuery: string, category: string): Promise<Story[]> {
@@ -88,14 +95,13 @@ async function fetchChannel(channel: Channel, topicQuery: string, category: stri
   if (!response.ok) return [];
 
   const xml = await response.text();
-  const $ = cheerio.load(xml, { xmlMode: true });
-  return $("item").map((_, element) => {
-    const item = $(element);
-    const title = item.find("title").first().text().trim();
-    const url = item.find("link").first().text().trim();
-    const rawDescription = item.find("description").first().text().trim();
-    const description = cheerio.load(rawDescription).text().trim().slice(0, 260);
-    const publishedAt = item.find("pubDate").first().text().trim();
+  const items = xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? [];
+  return items.map((item) => {
+    const title = tagText(item, "title");
+    const url = tagText(item, "link");
+    const rawDescription = tagText(item, "description");
+    const description = rawDescription.replace(/<[^>]*>/g, "").trim().slice(0, 260);
+    const publishedAt = tagText(item, "pubDate");
     return {
       title, description, url, publishedAt,
       source: channel.name,
@@ -103,7 +109,7 @@ async function fetchChannel(channel: Channel, topicQuery: string, category: stri
       category,
       region: channel.region,
     };
-  }).get().filter((story) => story.title && story.url).slice(0, 5);
+  }).filter((story) => story.title && story.url).slice(0, 5);
 }
 
 async function getArticleImage(url: string): Promise<string> {
@@ -118,12 +124,14 @@ async function getArticleImage(url: string): Promise<string> {
     });
     if (!response.ok) return "";
     const html = await response.text();
-    const $ = cheerio.load(html);
-    const candidate = $('meta[property="og:image"]').attr("content") ||
-      $('meta[name="twitter:image"]').attr("content") ||
-      $('link[rel="image_src"]').attr("href") ||
-      $("article img").first().attr("src") ||
-      $("article img").first().attr("data-src") || "";
+    const candidate =
+      html.match(/<meta\\b[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["'][^>]*>/i)?.[1] ||
+      html.match(/<meta\\b[^>]*content=["']([^"']+)["'][^>]*property=["']og:image["'][^>]*>/i)?.[1] ||
+      html.match(/<meta\\b[^>]*name=["']twitter:image["'][^>]*content=["']([^"']+)["'][^>]*>/i)?.[1] ||
+      html.match(/<meta\\b[^>]*content=["']([^"']+)["'][^>]*name=["']twitter:image["'][^>]*>/i)?.[1] ||
+      html.match(/<link\\b[^>]*rel=["']image_src["'][^>]*href=["']([^"']+)["'][^>]*>/i)?.[1] ||
+      html.match(/<article\\b[\\s\\S]*?<img\\b[^>]*\\bsrc=["']([^"']+)["']/i)?.[1] ||
+      html.match(/<article\\b[\\s\\S]*?<img\\b[^>]*\\bdata-src=["']([^"']+)["']/i)?.[1] || "";
     if (!candidate) return "";
     const imageUrl = new URL(candidate, response.url);
     return ["http:", "https:"].includes(imageUrl.protocol) ? imageUrl.toString() : "";

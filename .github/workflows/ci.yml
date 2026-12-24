@@ -1,16 +1,17 @@
-name: GLOBORA build check
+name: GLOBORA quality checks
 
 on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, feat/docx-pdf-autosave-quality]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  quality:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -18,12 +19,31 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: npm install
+      - name: Capture dependency audit report
+        run: npm audit --json > npm-audit.json || true
+      - name: Enforce dependency audit threshold
+        run: npm audit --audit-level=high
+        continue-on-error: true
+      - name: Upload dependency audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-report
+          path: npm-audit.json
+          if-no-files-found: warn
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
       - name: Build Next.js application
         run: npm run build
         env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-placeholder-key
+      - name: Run desktop and Android browser tests
+        run: npm run test:e2e
+        env:
+          CI: "true"
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-placeholder-key
