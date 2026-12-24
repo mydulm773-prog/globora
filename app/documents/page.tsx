@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 const starter = "<h1 style='text-align:center'>নতুন ডকুমেন্ট</h1><p>এখানে আপনার লেখা শুরু করুন। বাংলা ও English—দুই ভাষাতেই লিখতে পারবেন।</p><p><br></p>";
@@ -19,6 +19,42 @@ export default function DocumentsPage() {
   const [font, setFont] = useState("Arial");
   const [paper, setPaper] = useState("A4");
   const [orientation, setOrientation] = useState("portrait");
+  const [restored, setRestored] = useState(false);
+  const autosaveKey = "globora:documents:autosave:v1";
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(autosaveKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { name?: string; html?: string; savedAt?: number };
+        if (typeof parsed.html === "string" && editor.current) {
+          editor.current.innerHTML = parsed.html;
+          if (typeof parsed.name === "string") setName(parsed.name);
+          setStatus("আগের local autosave পুনরুদ্ধার হয়েছে");
+        }
+      }
+    } catch { setStatus("Autosave data পড়া যায়নি; নতুন করে লেখা শুরু করুন"); }
+    setRestored(true);
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(autosaveKey, JSON.stringify({ name, html: editor.current?.innerHTML ?? "", savedAt: Date.now() }));
+        setStatus("এই ডিভাইসে স্বয়ংক্রিয়ভাবে সংরক্ষিত");
+      } catch { setStatus("Local autosave storage পূর্ণ বা অনুপলব্ধ"); }
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [name, restored]);
+
+  function scheduleAutosave() {
+    if (!restored) return;
+    try {
+      localStorage.setItem(autosaveKey, JSON.stringify({ name, html: editor.current?.innerHTML ?? "", savedAt: Date.now() }));
+      setStatus("এই ডিভাইসে স্বয়ংক্রিয়ভাবে সংরক্ষিত");
+    } catch { setStatus("Local autosave storage পূর্ণ বা অনুপলব্ধ"); }
+  }
 
   function command(cmd: string, value?: string) {
     editor.current?.focus();
@@ -83,12 +119,12 @@ export default function DocumentsPage() {
       <aside className="space-y-4">
         <section className="rounded-2xl border border-slate-200 bg-white p-4"><h2 className="mb-3 text-sm font-bold">Document templates</h2><div className="grid gap-2">{[["letter","বাংলা অফিসিয়াল চিঠি"],["cv","CV / Resume"],["report","Report / Project"]].map(([key,label])=><button key={key} onClick={()=>{editor.current!.innerHTML=templates[key];setName(label);setStatus("Template লোড হয়েছে");}} className="rounded-lg border border-slate-200 px-3 py-3 text-left text-xs font-semibold hover:border-blue-400 hover:bg-blue-50">{label}</button>)}</div></section>
         <section className="rounded-2xl border border-slate-200 bg-white p-4"><h2 className="mb-3 text-sm font-bold">Page setup</h2><label className="mb-1 block text-xs text-slate-500">Paper size</label><select value={paper} onChange={e=>setPaper(e.target.value)} className="mb-3 w-full rounded-lg border p-2 text-sm"><option>A4</option><option>Letter</option><option>Legal</option></select><label className="mb-1 block text-xs text-slate-500">Orientation</label><select value={orientation} onChange={e=>setOrientation(e.target.value)} className="w-full rounded-lg border p-2 text-sm"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></section>
-        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900"><b>ফাইল সমর্থন</b><p className="mt-1">TXT, Markdown, HTML ও Word-compatible DOC import/export আছে। PDF তৈরি browser-এর Print → Save as PDF দিয়ে হবে। DOCX/PDF থেকে সরাসরি editable import এই প্রাথমিক সংস্করণে নেই।</p></section>
+        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900"><b>ফাইল সমর্থন</b><p className="mt-1">TXT, Markdown, HTML ও Word-compatible DOC import/export আছে। PDF তৈরি browser-এর Print → Save as PDF দিয়ে হবে। Autosave এই ডিভাইসের browser storage-এ থাকে; cloud sync নয়। DOCX/PDF import এখনো সমর্থিত নয়।</p></section>
       </aside>
       <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3"><input value={name} onChange={e=>setName(e.target.value)} aria-label="Document name" className="mr-auto min-w-[160px] rounded-md border px-3 py-2 text-sm font-semibold"/><select value={font} onChange={e=>{setFont(e.target.value);command("fontName",e.target.value)}} className="rounded-md border px-2 py-2 text-xs"><option>Arial</option><option>Times New Roman</option><option>Georgia</option><option>Tahoma</option></select><select value={size} onChange={e=>{setSize(e.target.value);command("fontSize",e.target.value==="10pt"?"2":e.target.value==="12pt"?"3":e.target.value==="14pt"?"4":e.target.value==="18pt"?"5":"6")}} className="rounded-md border px-2 py-2 text-xs"><option>10pt</option><option>12pt</option><option>14pt</option><option>18pt</option><option>24pt</option></select><button onClick={()=>command("bold")} className="rounded-md border px-3 py-2 text-xs font-black">B</button><button onClick={()=>command("italic")} className="rounded-md border px-3 py-2 text-xs italic">I</button><button onClick={()=>command("underline")} className="rounded-md border px-3 py-2 text-xs underline">U</button><button onClick={()=>command("justifyLeft")} className="rounded-md border px-3 py-2 text-xs">Left</button><button onClick={()=>command("justifyCenter")} className="rounded-md border px-3 py-2 text-xs">Center</button><button onClick={()=>command("justifyRight")} className="rounded-md border px-3 py-2 text-xs">Right</button><button onClick={()=>command("insertUnorderedList")} className="rounded-md border px-3 py-2 text-xs">• List</button><button onClick={()=>command("insertOrderedList")} className="rounded-md border px-3 py-2 text-xs">1. List</button><button onClick={()=>insert("<h2>নতুন শিরোনাম</h2>")} className="rounded-md border px-3 py-2 text-xs">Heading</button><button onClick={()=>insert("<table><tr><th>শিরোনাম ১</th><th>শিরোনাম ২</th></tr><tr><td>তথ্য</td><td>তথ্য</td></tr></table><p></p>")} className="rounded-md border px-3 py-2 text-xs">Insert table</button></div>
         <div className="overflow-auto bg-slate-100 p-3 sm:p-7"><div ref={editor} contentEditable suppressContentEditableWarning spellCheck className="document-paper mx-auto min-h-[900px] w-full max-w-[794px] bg-white p-8 text-[15px] leading-7 text-slate-800 shadow-md outline-none sm:p-14" dangerouslySetInnerHTML={{__html:starter}} /></div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-3 text-xs text-slate-500"><span>{status}</span><span>Editable workspace · Autosave is not enabled</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-3 text-xs text-slate-500"><span>{status}</span><span>Editable workspace · Local device autosave</span></div>
       </section>
     </div>
     <style jsx global>{`.document-paper{font-family:Arial,Tahoma,sans-serif}.document-paper h1{font-size:2em;font-weight:700;line-height:1.25;margin:0 0 16px}.document-paper h2{font-size:1.35em;font-weight:700;margin:20px 0 9px}.document-paper p{margin:0 0 12px}.document-paper table{width:100%;border-collapse:collapse;margin:12px 0}.document-paper td,.document-paper th{border:1px solid #9ca3af;padding:8px;text-align:left}.document-paper th{background:#eef2ff}.document-paper ul,.document-paper ol{padding-left:28px;list-style:revert}.document-paper li{margin:3px 0}@media print{.document-paper{box-shadow:none}}`}</style>
