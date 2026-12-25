@@ -12,6 +12,7 @@ export default function AuthPage() {
   const [otp,setOtp]=useState("");
   const [step,setStep]=useState<"account"|"email"|"phone"|"done">("account");
   const [busy,setBusy]=useState(false);
+  const [resendBusy,setResendBusy]=useState(false);
   const [notice,setNotice]=useState("");
 
   async function submitAccount(e:FormEvent<HTMLFormElement>) {
@@ -39,6 +40,24 @@ export default function AuthPage() {
       }
     } catch(err) {setNotice(err instanceof Error?err.message:"Authentication failed.");}
     finally {setBusy(false);}
+  }
+
+  async function resendConfirmation() {
+    const normalized=email.trim().toLowerCase();
+    if(!normalized) { setNotice("Enter your email address first."); return; }
+    setResendBusy(true); setNotice("");
+    try {
+      const {error}=await supabase.auth.resend({
+        type:"signup",
+        email:normalized,
+        options:{emailRedirectTo:window.location.origin+"/auth/confirm"}
+      });
+      if(error) throw error;
+      setStep("email");
+      setNotice("If this address has an unconfirmed account, a new confirmation email has been requested. Check Inbox and Spam.");
+    } catch(err) {
+      setNotice(err instanceof Error?err.message:"Could not resend confirmation email.");
+    } finally { setResendBusy(false); }
   }
 
   async function sendPhoneOtp(e:FormEvent<HTMLFormElement>) {
@@ -72,6 +91,6 @@ export default function AuthPage() {
     {step==="email"&&<div className="mt-6 space-y-3"><p className="rounded-xl bg-indigo-50 p-4 text-sm">Check your email and open the confirmation link. The link must point back to this GLOBORA site.</p><button onClick={()=>{setStep("account");setMode("login");}} className="w-full rounded-xl border p-3">Back to sign in</button></div>}
     {step==="phone"&&<><form onSubmit={sendPhoneOtp} className="mt-6 space-y-3"><label className="block text-sm font-medium">Mobile number (international format)<input type="tel" required placeholder="+8801XXXXXXXXX" value={phone} onChange={e=>setPhone(e.target.value)} className="mt-1 w-full rounded-xl border p-3"/></label><button disabled={busy} className="w-full rounded-xl bg-indigo-700 p-3 font-semibold text-white">Send SMS code</button></form><form onSubmit={verifyPhone} className="mt-4 space-y-3"><label className="block text-sm font-medium">SMS verification code<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,""))} className="mt-1 w-full rounded-xl border p-3"/></label><button disabled={busy||otp.length<6} className="w-full rounded-xl border p-3 font-semibold">Verify phone</button></form></>}
     {step==="done"&&<div className="mt-6 space-y-3"><p className="rounded-xl bg-emerald-50 p-4 text-sm">Your GLOBORA Account is ready. Email/password is your login method; phone is used only for verification.</p><Link href="/book" className="block w-full rounded-xl bg-indigo-700 p-3 text-center font-semibold text-white">Continue to GLOBORA Book</Link></div>}
-    {notice&&<p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm">{notice}</p>}
+    {mode==="signup"&&<button type="button" disabled={resendBusy||busy||!email.trim()} onClick={()=>void resendConfirmation()} className="mt-3 w-full rounded-xl border border-indigo-200 p-3 text-sm font-semibold text-indigo-700 disabled:opacity-50">{resendBusy?"Sending…":"Resend confirmation email"}</button>}{notice&&<p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm">{notice}</p>}
   </section></main>;
 }
