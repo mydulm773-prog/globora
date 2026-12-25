@@ -33,6 +33,23 @@ Deno.serve(async (req: Request) => {
     ["notifications", () => book.from("notifications").select("*").eq("recipient_id", user.id)],
     ["reports", () => book.from("reports").select("*").eq("reporter_id", user.id)],
     ["user_settings", () => book.from("user_settings").select("*").eq("user_id", user.id)],
+    ["account_deletion_requests", () => book.from("account_deletion_requests").select("*").eq("user_id", user.id)],
+    ["creator_monetization_profiles", () => book.from("creator_monetization_profiles").select("*").eq("user_id", user.id)],
+    ["ad_campaigns", () => book.from("ad_campaigns").select("*").eq("advertiser_id", user.id)],
+    ["creator_subscriptions", () => book.from("creator_subscriptions").select("*").or("creator_id.eq." + user.id + ",subscriber_id.eq." + user.id)],
+    ["gift_transactions", () => book.from("gift_transactions").select("*").or("sender_id.eq." + user.id + ",creator_id.eq." + user.id)],
+    ["sponsored_posts", () => book.from("sponsored_posts").select("*").eq("owner_id", user.id)],
+    ["affiliate_links", () => book.from("affiliate_links").select("*").eq("owner_id", user.id)],
+    ["monetization_reviews", () => book.from("monetization_reviews").select("*").eq("user_id", user.id)],
+    ["revenue_ledger", () => book.from("revenue_ledger").select("*").eq("creator_id", user.id)],
+    ["refund_records", () => book.from("refund_records").select("*").eq("user_id", user.id)],
+    ["withdrawal_requests", () => book.from("withdrawal_requests").select("*").eq("user_id", user.id)],
+    ["fraud_flags", () => book.from("fraud_flags").select("*").eq("user_id", user.id)],
+    ["monetization_audit_logs", () => book.from("monetization_audit_logs").select("*").eq("actor_id", user.id)],
+    ["individual_payment_requests", () => book.from("individual_payment_requests").select("*").or("payee_id.eq." + user.id + ",requested_by.eq." + user.id)],
+    ["individual_payment_records", () => book.from("individual_payment_records").select("*").or("payee_id.eq." + user.id + ",recorded_by.eq." + user.id)],
+    ["creator_payout_allocations", () => book.from("creator_payout_allocations").select("*").or("creator_id.eq." + user.id + ",created_by.eq." + user.id)],
+    ["admin_activity_events", () => book.from("admin_activity_events").select("*").or("actor_id.eq." + user.id + ",target_user_id.eq." + user.id)],
   ] as const;
 
   const bookData: Record<string, unknown> = {};
@@ -49,10 +66,29 @@ Deno.serve(async (req: Request) => {
   } else {
     bookData.messages = [];
   }
+  const ownAffiliateIds = (bookData.affiliate_links as { id: string }[]).map((row) => row.id);
+  if (ownAffiliateIds.length) {
+    const { data, error } = await book.from("affiliate_conversions").select("*").in("affiliate_link_id", ownAffiliateIds);
+    if (error) return Response.json({ error: "Book export failed for affiliate conversions", details: error.message }, { status: 500 });
+    bookData.affiliate_conversions = data ?? [];
+  } else { bookData.affiliate_conversions = []; }
+  const ownCampaignIds = (bookData.ad_campaigns as { id: string }[]).map((row) => row.id);
+  if (ownCampaignIds.length) {
+    const { data, error } = await book.from("ad_events").select("*").in("campaign_id", ownCampaignIds);
+    if (error) return Response.json({ error: "Book export failed for campaign events", details: error.message }, { status: 500 });
+    bookData.ad_events = data ?? [];
+  } else {
+    const { data, error } = await book.from("ad_events").select("*").eq("actor_id", user.id);
+    if (error) return Response.json({ error: "Book export failed for ad events", details: error.message }, { status: 500 });
+    bookData.ad_events = data ?? [];
+  }
   out.globorabook = bookData;
 
   const din = client.schema("globoradin");
   const dinTasks = [
+    ["profiles", () => din.from("profiles").select("*").eq("user_id", user.id)],
+    ["organizations", () => din.from("organizations").select("*").eq("owner_id", user.id)],
+    ["connections", () => din.from("connections").select("*").or("requester_id.eq." + user.id + ",recipient_id.eq." + user.id)],
     ["jobs", () => din.from("jobs").select("*").eq("created_by", user.id)],
     ["job_applications", () => din.from("job_applications").select("*").eq("applicant_id", user.id)],
     ["services", () => din.from("services").select("*").eq("created_by", user.id)],
