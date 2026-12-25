@@ -63,9 +63,18 @@ export default function HomePage() {
 
     return () => subscription.unsubscribe();
   }, []);
-  const [authName, setAuthName] = useState("");
+  const [authFirstName, setAuthFirstName] = useState("");
+  const [authMiddleName, setAuthMiddleName] = useState("");
+  const [authLastName, setAuthLastName] = useState("");
+  const [authDisplayName, setAuthDisplayName] = useState("");
+  const [authPhone, setAuthPhone] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  const [authConfirmPassword, setAuthConfirmPassword] = useState("");
+  const [phoneOtp, setPhoneOtp] = useState("");
+  const [phoneOtpSent, setPhoneOtpSent] = useState(false);
+  const [phoneVerified, setPhoneVerified] = useState(false);
+  const [authNotice, setAuthNotice] = useState("");
   const [active, setActive] = useState("Home");
   const [posts, setPosts] = useState(initialPosts);
   const [draft, setDraft] = useState("");
@@ -103,46 +112,69 @@ export default function HomePage() {
 
   async function handleAuth(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-
-    if (!authEmail.trim() || !authPassword.trim()) return;
-    if (authMode === "register" && !authName.trim()) return;
-
+    setAuthNotice("");
+    if (!authEmail.trim() || !authPassword) return;
     try {
       if (authMode === "login") {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: authEmail.trim(),
-          password: authPassword
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: authEmail.trim(), password: authPassword
         });
-
-        if (error) {
-          notify(error.message);
-          return;
-        }
-
+        if (error) { setAuthNotice(error.message); return; }
         setIsAuthenticated(true);
+        const savedPhone = String(data.user.user_metadata?.phone_number || "");
+        setAuthPhone(savedPhone);
+        setPhoneVerified(Boolean(data.user.phone_confirmed_at));
         notify("Welcome back to GLOBORA!");
       } else {
-        const { data, error } = await supabase.auth.signUp({
-          email: authEmail.trim(),
-          password: authPassword,
-          options: { data: { full_name: authName.trim() } }
-        });
-
-        if (error) {
-          notify(error.message);
-          return;
+        if (!authFirstName.trim() || !authLastName.trim() || !authDisplayName.trim() || !authPhone.trim()) {
+          setAuthNotice("First name, last name, display name and phone number are required."); return;
         }
-
+        if (authPassword.length < 8 || authPassword !== authConfirmPassword) {
+          setAuthNotice("Passwords must match and contain at least 8 characters."); return;
+        }
+        const { data, error } = await supabase.auth.signUp({
+          email: authEmail.trim(), password: authPassword,
+          options: {
+            emailRedirectTo: `${window.location.origin}/feed`,
+            data: {
+              first_name: authFirstName.trim(),
+              middle_name: authMiddleName.trim(),
+              last_name: authLastName.trim(),
+              display_name: authDisplayName.trim(),
+              full_name: [authFirstName, authMiddleName, authLastName].filter(Boolean).join(" "),
+              phone_number: authPhone.trim()
+            }
+          }
+        });
+        if (error) { setAuthNotice(error.message); return; }
         if (data.session) {
           setIsAuthenticated(true);
-          notify("Welcome to GLOBORA!");
+          setAuthNotice("Email account created. Verify your phone by SMS to complete verification.");
+          setPhoneVerified(false);
         } else {
-          notify("Check your email to confirm your account.");
+          setAuthNotice("Confirmation email sent. Open the link in your email, then sign in and complete SMS verification.");
         }
       }
     } catch {
-      notify("Connection failed. Please try again.");
+      setAuthNotice("Connection failed. Please try again.");
     }
+  }
+
+  async function sendPhoneOtp() {
+    if (!authPhone.trim()) { setAuthNotice("Add a phone number with country code."); return; }
+    const { error } = await supabase.auth.updateUser({ phone: authPhone.trim() });
+    if (error) { setAuthNotice(error.message); return; }
+    setPhoneOtpSent(true);
+    setAuthNotice("SMS verification code requested. Enter the code sent to your phone.");
+  }
+
+  async function verifyPhoneOtp() {
+    if (!/^\\d{6}$/.test(phoneOtp)) { setAuthNotice("Enter the 6-digit SMS code."); return; }
+    const { error } = await supabase.auth.verifyOtp({ phone: authPhone.trim(), token: phoneOtp, type: "phone_change" });
+    if (error) { setAuthNotice(error.message); return; }
+    setPhoneVerified(true);
+    setPhoneOtpSent(false);
+    setAuthNotice("Phone number verified successfully.");
   }
 
   function addPost() {
@@ -219,12 +251,21 @@ export default function HomePage() {
               <button className={authMode === "register" ? "selected" : ""} onClick={() => setAuthMode("register")}>Sign up</button>
             </div>
             <form className="auth-form" onSubmit={handleAuth}>
-              {authMode === "register" && <label>Full name<input value={authName} onChange={e => setAuthName(e.target.value)} placeholder="Your full name" autoComplete="name" required/></label>}
+              {authMode === "register" && <>
+                <label>First name<input value={authFirstName} onChange={e => setAuthFirstName(e.target.value)} autoComplete="given-name" required/></label>
+                <label>Middle name (optional)<input value={authMiddleName} onChange={e => setAuthMiddleName(e.target.value)} autoComplete="additional-name"/></label>
+                <label>Last name<input value={authLastName} onChange={e => setAuthLastName(e.target.value)} autoComplete="family-name" required/></label>
+                <label>Display name<input value={authDisplayName} onChange={e => setAuthDisplayName(e.target.value)} placeholder="Name shown on GLOBORA" required/></label>
+                <label>Phone number (with country code)<input type="tel" value={authPhone} onChange={e => setAuthPhone(e.target.value)} placeholder="+8801XXXXXXXXX" autoComplete="tel" required/></label>
+              </>}
               <label>Email address<input type="email" value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required/></label>
-              <label>Password<input type="password" value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder="Enter your password" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={8} required/></label>
-              {authMode === "login" && <button type="button" className="forgot-link" onClick={() => notify("Password reset will be connected to email in the backend release.")}>Forgot password?</button>}
+              <label>Password<input type="password" value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder="At least 8 characters" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={8} required/></label>
+              {authMode === "register" && <label>Confirm password<input type="password" value={authConfirmPassword} onChange={e => setAuthConfirmPassword(e.target.value)} autoComplete="new-password" minLength={8} required/></label>}
+              {authMode === "login" && <button type="button" className="forgot-link" onClick={async () => { const {error}=await supabase.auth.resetPasswordForEmail(authEmail.trim(),{redirectTo:`${window.location.origin}/feed`}); setAuthNotice(error?.message || "If the email exists, a password reset link has been sent."); }}>Forgot password?</button>}
+              {authNotice && <p role="status" className="text-sm text-blue-700">{authNotice}</p>}
               <button type="submit" className="auth-submit">{authMode === "login" ? "Log in to GLOBORA" : "Create my account"} <span>→</span></button>
             </form>
+
             <div className="auth-divider"><span>OR</span></div>
             <button className="google-demo" onClick={() => notify("Google sign-in needs OAuth configuration in the backend.")}><span className="google-g">G</span> Continue with Google</button>
             <p className="auth-terms">By continuing, you agree to our <a href="#terms">Terms</a> and <a href="#privacy">Privacy Policy</a>.</p>
@@ -239,6 +280,18 @@ export default function HomePage() {
 
   return (
     <main className={`app-shell ${active === "Reels" ? "reels-mode" : ""}`}>
+      {!phoneVerified && <section className="mx-auto mt-4 w-full max-w-2xl rounded-xl border border-amber-300 bg-amber-50 p-4 text-slate-900">
+        <h2 className="font-semibold">Verify your phone number</h2>
+        <p className="mt-1 text-sm">Phone verification is required to complete account verification. Your phone is not used as your login name.</p>
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input type="tel" value={authPhone} onChange={e=>setAuthPhone(e.target.value)} placeholder="+8801XXXXXXXXX" className="min-w-0 flex-1 rounded-lg border p-2"/>
+          {!phoneOtpSent ? <button type="button" onClick={()=>void sendPhoneOtp()} className="rounded-lg bg-slate-900 px-4 py-2 text-white">Send SMS code</button> : <>
+            <input inputMode="numeric" maxLength={6} value={phoneOtp} onChange={e=>setPhoneOtp(e.target.value.replace(/\\D/g,""))} placeholder="6-digit code" className="w-full rounded-lg border p-2 sm:w-32"/>
+            <button type="button" onClick={()=>void verifyPhoneOtp()} className="rounded-lg bg-slate-900 px-4 py-2 text-white">Verify phone</button>
+          </>}
+        </div>
+        {authNotice && <p role="status" className="mt-2 text-sm">{authNotice}</p>}
+      </section>}
       <aside className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`}>
         <div className="brand">
           <div className="brand-mark"><Globe2 size={23} strokeWidth={2.4}/></div>
