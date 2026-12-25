@@ -53,7 +53,6 @@ Deno.serve(async (req: Request) => {
 
   const din = client.schema("globoradin");
   const dinTasks = [
-    ["professional_profiles", () => din.from("professional_profiles").select("*").eq("user_id", user.id)],
     ["jobs", () => din.from("jobs").select("*").eq("created_by", user.id)],
     ["job_applications", () => din.from("job_applications").select("*").eq("applicant_id", user.id)],
     ["services", () => din.from("services").select("*").eq("created_by", user.id)],
@@ -68,6 +67,23 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await run();
     if (error) return Response.json({ error: "Din export failed for " + name, details: error.message }, { status: 500 });
     dinData[name] = data ?? [];
+  }
+  // Include applications and inquiries received on the user's own listings.
+  const ownJobIds = (dinData.jobs as { id: string }[]).map((row) => row.id);
+  if (ownJobIds.length) {
+    const { data, error } = await din.from("job_applications").select("*").in("job_id", ownJobIds);
+    if (error) return Response.json({ error: "Din export failed for received job applications", details: error.message }, { status: 500 });
+    const combined = new Map<string, unknown>();
+    for (const row of [...(dinData.job_applications as { id: string }[]), ...((data ?? []) as { id: string }[])]) combined.set(row.id, row);
+    dinData.job_applications = [...combined.values()];
+  }
+  const ownServiceIds = (dinData.services as { id: string }[]).map((row) => row.id);
+  if (ownServiceIds.length) {
+    const { data, error } = await din.from("service_inquiries").select("*").in("service_id", ownServiceIds);
+    if (error) return Response.json({ error: "Din export failed for received service inquiries", details: error.message }, { status: 500 });
+    const combined = new Map<string, unknown>();
+    for (const row of [...(dinData.service_inquiries as { id: string }[]), ...((data ?? []) as { id: string }[])]) combined.set(row.id, row);
+    dinData.service_inquiries = [...combined.values()];
   }
   out.globoradin = dinData;
 
