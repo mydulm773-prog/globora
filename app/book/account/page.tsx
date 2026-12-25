@@ -93,8 +93,8 @@ export default function BookAccountPage() {
     setBusy(true);
     setNotice("");
     try {
-      const normalized = phone.replace(/[\\s()-]/g, "");
-      if (!/^\\+[1-9]\\d{7,14}$/.test(normalized)) {
+      const normalized = phone.replace(/[\s()-]/g, "");
+      if (!/^\+[1-9]\d{7,14}$/.test(normalized)) {
         throw new Error("Enter a valid international number with country code, e.g. +8801XXXXXXXXX. Include + and digits only; maximum 15 digits after +.");
       }
       const { error } = await supabase.auth.updateUser({ phone: normalized });
@@ -116,11 +116,11 @@ export default function BookAccountPage() {
     setBusy(true);
     setNotice("");
     try {
-      const normalized = phone.replace(/[\\s()-]/g, "");
-      if (!/^\\+[1-9]\\d{7,14}$/.test(normalized)) {
+      const normalized = phone.replace(/[\s()-]/g, "");
+      if (!/^\+[1-9]\d{7,14}$/.test(normalized)) {
         throw new Error("Enter the phone number in international format first.");
       }
-      if (!/^\\d{6}$/.test(otp.trim())) {
+      if (!/^\d{6}$/.test(otp.trim())) {
         throw new Error("Enter the 6-digit verification code.");
       }
       const { error } = await supabase.auth.verifyOtp({
@@ -176,7 +176,7 @@ export default function BookAccountPage() {
             <button disabled={busy} className="w-full rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white disabled:opacity-50">{busy?"Please wait…":"Send SMS OTP"}</button>
           </form>
           <form onSubmit={verifyPhoneOtp} className="space-y-3">
-            <label className="block text-sm font-medium text-slate-700">6-digit OTP<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={otp} onChange={e=>setOtp(e.target.value.replace(/\\D/g,""))} placeholder="Enter verification code" className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900"/></label>
+            <label className="block text-sm font-medium text-slate-700">6-digit OTP<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,""))} placeholder="Enter verification code" className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900"/></label>
             <button disabled={busy || otp.length!==6} className="w-full rounded-xl border border-blue-300 bg-white px-5 py-3 font-semibold text-blue-700 disabled:opacity-50">{busy?"Please wait…":"Verify OTP"}</button>
           </form>
           <button type="button" onClick={()=>{setPhoneStep(false);setNotice("");}} className="text-sm font-medium text-blue-700 underline">Back to account</button>
