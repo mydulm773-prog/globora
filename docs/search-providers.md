@@ -21,7 +21,7 @@ Do not use `NEXT_PUBLIC_` prefixes for provider URLs or credentials. Do not put 
 
 ## Self-hosting
 
-FreeSearch and SearXNG are separate services and cannot run inside a Vercel Next.js function. Deploy them on infrastructure you control, then set their HTTPS base URLs in Vercel. For SearXNG, enable JSON in the instance's `search.formats` setting. Keep both services protected from public abuse; use authentication, rate limits, and sensible request limits.
+FreeSearch and SearXNG are separate services and cannot run inside a Vercel Next.js function. Deploy them on infrastructure you control, then set their HTTPS base URLs in Vercel. For FreeSearch, configure `FREESEARCH_ENGINES=brave,bing,yahoo,wikipedia` so it does not query DuckDuckGo. For SearXNG, enable JSON in `search.formats` and disable its DuckDuckGo engine in `settings.yml`. This respects GLOBORA's decision not to work around DuckDuckGo's anti-bot challenges. Keep both services protected from public abuse; use authentication, rate limits, and sensible request limits.
 
 Firecrawl keyless use is rate-limited per IP. A free account/key is optional and currently advertises monthly free credits without a card; do not enable pay-as-you-go or add a payment card for this integration.
 
