@@ -100,7 +100,7 @@ export default function SearchPage() {
       const eligibleAds = adError ? [] : ((data || []) as RevenueAdItem[])
         .filter((ad) => isSafeHttpUrl(ad.destination_url));
       setAds(eligibleAds);
-    }).catch(() => {
+    }, () => {
       if (requestId === requestSequence.current) setAds([]);
     });
 
