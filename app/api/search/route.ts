@@ -84,7 +84,7 @@ async function firecrawlSearch(q: string): Promise<SearchResult[]> {
   const response = await fetch("https://api.firecrawl.dev/v2/search", {
     method: "POST",
     headers,
-    body: JSON.stringify({ query: q, limit: 50 }),
+    body: JSON.stringify({ query: q, limit: 20 }),
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
   });
@@ -110,6 +110,7 @@ async function freeSearch(q: string): Promise<SearchResult[]> {
   url.searchParams.set("page", "1");
   url.searchParams.set("region", "bd-bn");
   url.searchParams.set("mode", "full");
+  url.searchParams.set("engines", "brave,bing,yahoo,wikipedia");
 
   const headers: Record<string, string> = { Accept: "application/json" };
   const apiKey = process.env.FREESEARCH_API_KEY?.trim();
@@ -142,6 +143,7 @@ async function searxngSearch(q: string): Promise<SearchResult[]> {
   url.searchParams.set("language", "auto");
   url.searchParams.set("safesearch", "1");
   url.searchParams.set("pageno", "1");
+  url.searchParams.set("engines", "brave,bing,wikipedia");
 
   const response = await fetch(url, {
     headers: { Accept: "application/json" },
