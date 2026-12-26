@@ -133,7 +133,10 @@ async function freeSearch(q: string): Promise<SearchResult[]> {
     .filter((item): item is SearchResult => item !== null);
 }
 
-async function searxngSearch(q: string): Promise<SearchResult[]> {
+async function searxngSearch(
+  q: string,
+  category: "general" | "news" | "images" | "videos" = "general"
+): Promise<SearchResult[]> {
   const base = process.env.SEARXNG_BASE_URL?.trim();
   if (!base) return [];
 
@@ -143,7 +146,7 @@ async function searxngSearch(q: string): Promise<SearchResult[]> {
   url.searchParams.set("language", "auto");
   url.searchParams.set("safesearch", "1");
   url.searchParams.set("pageno", "1");
-  url.searchParams.set("engines", "brave,bing,wikipedia");
+  url.searchParams.set("categories", category);
 
   const response = await fetch(url, {
     headers: { Accept: "application/json" },
@@ -166,7 +169,7 @@ async function webSearch(q: string): Promise<SearchResult[]> {
   const providers = await Promise.allSettled([
     firecrawlSearch(q),
     freeSearch(q),
-    searxngSearch(q),
+    searxngSearch(q, "general"),
   ]);
 
   const combined: SearchResult[] = [];
@@ -202,6 +205,25 @@ async function webSearch(q: string): Promise<SearchResult[]> {
 }
 
 async function newsSearch(q: string): Promise<SearchResult[]> {
+  const providers = await Promise.allSettled([
+    newsRssSearch(q),
+    searxngSearch(q, "news"),
+  ]);
+  const results = providers.flatMap((provider) =>
+    provider.status === "fulfilled" ? provider.value : []
+  );
+  const seen = new Set<string>();
+  return results
+    .filter((item) => {
+      const key = canonicalUrl(item.url);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 20);
+}
+
+async function newsRssSearch(q: string): Promise<SearchResult[]> {
   const url = new URL("https://news.google.com/rss/search");
   url.searchParams.set("q", q);
   url.searchParams.set("hl", "bn");
@@ -268,7 +290,11 @@ function youtubeIdFromUrl(value: string): string {
 }
 
 async function videoSearch(q: string) {
-  const results = await webSearch(`${q} site:youtube.com/watch`);
+  const [providerResults, searxResults] = await Promise.all([
+    webSearch(`${q} site:youtube.com/watch`).catch(() => []),
+    searxngSearch(q, "videos").catch(() => []),
+  ]);
+  const results = [...providerResults, ...searxResults];
   const videos = [];
   const seen = new Set<string>();
 
