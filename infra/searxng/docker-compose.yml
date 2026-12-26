@@ -1,0 +1,15 @@
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: globora-searxng
+    restart: unless-stopped
+    ports:
+      # Keep the service private on this machine. Do not expose this port directly.
+      - "127.0.0.1:8080:8080"
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?Set a strong random SEARXNG_SECRET in your environment}
+      SEARXNG_BASE_URL: ${SEARXNG_BASE_URL:-http://localhost:8080/}
+      SEARXNG_LIMITER: "false"
+      SEARXNG_IMAGE_PROXY: "true"
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro
