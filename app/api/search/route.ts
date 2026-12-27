@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as cheerio from "cheerio";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 10;
 
 type Result = {
   title: string;
@@ -29,21 +29,18 @@ async function globoraIndexSearch(query: string, offset: number): Promise<Result
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !supabaseKey) return [];
 
-  const response = await fetch(
-    `${supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/globora_search_web`,
-    {
-      method: "POST",
-      headers: {
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ p_query: query, p_limit: 50, p_offset: offset }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(10000),
-    }
-  );
+  const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/globora_search_web`, {
+    method: "POST",
+    headers: {
+      apikey: supabaseKey,
+      Authorization: `Bearer ${supabaseKey}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ p_query: query, p_limit: 50, p_offset: offset }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
@@ -75,13 +72,12 @@ async function duckDuckGoSearch(query: string, language: string): Promise<Result
       Accept: "text/html,application/xhtml+xml",
     },
     cache: "no-store",
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(8000),
   });
 
   if (!response.ok) throw new Error(`DuckDuckGo unavailable: HTTP ${response.status}`);
 
-  const html = await response.text();
-  const $ = cheerio.load(html);
+  const $ = cheerio.load(await response.text());
   const seen = new Set<string>();
   const results: Result[] = [];
 
@@ -94,7 +90,7 @@ async function duckDuckGoSearch(query: string, language: string): Promise<Result
       href = parsed.searchParams.get("uddg") || parsed.toString();
       href = decodeURIComponent(href);
     } catch {
-      // Keep the original href; normalizeUrl below validates it.
+      // normalizeUrl below validates the original link.
     }
 
     const resultUrl = normalizeUrl(href);
@@ -119,44 +115,33 @@ export async function GET(request: NextRequest) {
   if (!query) return NextResponse.json({ error: "Search query is required" }, { status: 400 });
   if (query.length > 200) return NextResponse.json({ error: "Search query is too long" }, { status: 400 });
 
-  try {
-    let indexed: Result[] = [];
-    try {
-      indexed = await globoraIndexSearch(query, offset);
-    } catch (error) {
-      console.error("GLOBORA Index Search:", error);
-    }
+  const [indexResult, externalResult] = await Promise.allSettled([
+    globoraIndexSearch(query, offset),
+    duckDuckGoSearch(query, language),
+  ]);
 
-    let external: Result[] = [];
-    try {
-      external = await duckDuckGoSearch(query, language);
-    } catch (error) {
-      console.error("DuckDuckGo Search:", error);
-    }
+  const indexed = indexResult.status === "fulfilled" ? indexResult.value : [];
+  const external = externalResult.status === "fulfilled" ? externalResult.value : [];
 
-    const seen = new Set<string>();
-    const results = [...indexed, ...external].filter((item) => {
-      if (!item.url || seen.has(item.url)) return false;
-      seen.add(item.url);
-      return true;
-    }).slice(0, 50);
+  if (indexResult.status === "rejected") console.error("GLOBORA Index Search:", indexResult.reason);
+  if (externalResult.status === "rejected") console.error("DuckDuckGo Search:", externalResult.reason);
 
-    if (results.length === 0) {
-      return NextResponse.json(
-        { query, results: [], count: 0, message: "No indexed or external results were available." },
-        { status: 200 }
-      );
-    }
+  const seen = new Set<string>();
+  const results = [...indexed, ...external].filter((item) => {
+    if (!item.url || seen.has(item.url)) return false;
+    seen.add(item.url);
+    return true;
+  }).slice(0, 50);
 
-    return NextResponse.json({
-      query,
-      type: "web",
-      results,
-      count: results.length,
-      sources: [...new Set(results.map((item) => item.source))],
-    });
-  } catch (error) {
-    console.error("GLOBORA Search Error:", error);
-    return NextResponse.json({ error: "Search service temporarily unavailable" }, { status: 502 });
+  if (results.length === 0 && indexResult.status === "rejected" && externalResult.status === "rejected") {
+    return NextResponse.json({ error: "Search services are temporarily unavailable" }, { status: 502 });
   }
+
+  return NextResponse.json({
+    query,
+    type: "web",
+    results,
+    count: results.length,
+    sources: [...new Set(results.map((item) => item.source))],
+  });
 }
