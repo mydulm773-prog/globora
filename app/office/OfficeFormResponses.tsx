@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/office-supabase";
 import { stringifyCsv } from "./csv-utils.mjs";
 
 type Question = { id: number; label: string; type: "text" | "number" | "date" | "choice"; required: boolean; options: string };
