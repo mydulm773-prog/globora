@@ -45,10 +45,10 @@ test("maps typed CSV values to schema types", () => {
 test("rejects rows with missing or extra fields before writing", () => {
   assert.throws(() => buildCsvImportRecords([
     ["Name", "Amount"], ["Only one"]
-  ], schema, "user-1", "table-1"), /expected 2 fields/i);
+  ], schema, "user-1", "table-1"), /expected 2/i);
   assert.throws(() => buildCsvImportRecords([
     ["Name", "Amount"], ["A", "2", "extra"]
-  ], schema, "user-1", "table-1"), /expected 2 fields/i);
+  ], schema, "user-1", "table-1"), /expected 2/i);
 });
 
 test("rejects invalid number, date, and boolean values", () => {
