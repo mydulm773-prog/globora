@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/office-supabase";
 import { parseCsv, stringifyCsv } from "./csv-utils.mjs";
 
 type Column = { name: string; type: "text" | "number" | "date" | "boolean" };
