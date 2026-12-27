@@ -10,9 +10,9 @@ android {
         applicationId = "com.globora.software"
         minSdk = 23
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
-        buildConfigField("String", "GLOBORA_WEB_URL", "\"https://globora-git-fix-globora-office-stability-mydulm773-5801.vercel.app/office\"")
+        versionCode = 3
+        versionName = "1.0.2"
+        buildConfigField("String", "GLOBORA_WEB_URL", "\"https://globora-zaxr.vercel.app/office\"")
     }
 
     buildFeatures {
