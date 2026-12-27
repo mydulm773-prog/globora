@@ -2,7 +2,7 @@ name: GLOBORA Android APK
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/globora-office-foundation]
   push:
     branches:
       - main

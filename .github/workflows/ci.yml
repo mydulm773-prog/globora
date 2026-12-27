@@ -2,7 +2,7 @@ name: GLOBORA build check
 
 on:
   pull_request:
-    branches: [main, feat/globora-office-foundation]
+    branches: [main, feat/globora-office-foundation, feat/globora-office-real-file-workflows]
   push:
     branches: [main, feat/globora-office-foundation]
 
@@ -29,3 +29,5 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-placeholder-key
+          NEXT_PUBLIC_OFFICE_SUPABASE_URL: https://office-example.supabase.co
+          NEXT_PUBLIC_OFFICE_SUPABASE_ANON_KEY: ci-office-build-placeholder-key

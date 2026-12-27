@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/office-supabase";
 
 type MailRow = { id: string; folder: string; from_address: string | null; to_addresses: string[]; subject: string; body_text: string; delivery_status: string; created_at: string };
 export default function OfficeMail() {
