@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/office-supabase";
 
 type Account = { id: string; account_code: string; account_name: string; account_type: string; currency: string; is_active: boolean };
 type Entry = { id: string; entry_date: string; description: string; reference: string | null; status: string };
