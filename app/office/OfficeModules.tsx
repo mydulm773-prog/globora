@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/office-supabase";
 import OfficeDrive from "./OfficeDrive";
 import OfficeFormatExports from "./OfficeFormatExports";
 import OfficeFormResponses from "./OfficeFormResponses";
