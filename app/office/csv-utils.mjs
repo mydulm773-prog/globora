@@ -58,8 +58,9 @@ export function buildCsvImportRecords(parsed, columns, userId, tableId, maxRows 
     if (values.every(value => String(value ?? "").trim() === "")) continue;
     const rowData = {};
     mappedColumns.forEach((column, columnIndex) => {
-      const raw = String(values[columnIndex] ?? "").trim();
-      let value = raw;
+      const original = String(values[columnIndex] ?? "");
+      const raw = original.trim();
+      let value = column.type === "text" ? original : raw;
       if (column.type === "number") {
         if (raw === "") value = null;
         else {
