@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { parseCsv, stringifyCsv } from "./csv-utils.mjs";
+import { buildCsvImportRecords, parseCsv, stringifyCsv } from "./csv-utils.mjs";
 
 type Column = { name: string; type: "text" | "number" | "date" | "boolean" };
 type DbTable = { id: string; table_name: string; schema_json: { columns: Column[] } };
@@ -143,25 +143,13 @@ export default function OfficeDatabase() {
     setBusy(true);
     try {
       const parsed = parseCsv(await file.text());
-      if (parsed.length < 2) throw new Error("CSV must contain a header and at least one data row.");
-      const headers = parsed[0].map(header => header.trim());
-      if (headers.some(header => !header)) throw new Error("CSV contains an empty column name.");
-      if (new Set(headers.map(header => header.toLowerCase())).size !== headers.length) throw new Error("CSV contains duplicate column names.");
       const columns = safeColumns(target.schema_json);
-      const allowed = new Set(columns.map(column => column.name.toLowerCase()));
-      const unknown = headers.filter(header => !allowed.has(header.toLowerCase()));
-      if (unknown.length) throw new Error("Add these columns to the table first: " + unknown.join(", "));
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Sign in first.");
-      const records = parsed.slice(1).filter(values => values.some(value => value !== "")).map(values => ({
-        user_id: user.id,
-        table_id: target.id,
-        row_data: Object.fromEntries(headers.map((header, index) => [columns.find(column => column.name.toLowerCase() === header.toLowerCase())!.name, values[index] ?? ""]))
-      }));
-      for (let offset = 0; offset < records.length; offset += 100) {
-        const { error } = await supabase.from("globora_office_database_rows").insert(records.slice(offset, offset + 100));
-        if (error) throw error;
-      }
+      const records = buildCsvImportRecords(parsed, columns, user.id, target.id, 1000);
+      // One PostgREST insert is one database statement: it commits all rows or none.
+      const { error } = await supabase.from("globora_office_database_rows").insert(records);
+      if (error) throw error;
       await refreshRows(target);
       setMessage(records.length + " CSV rows imported.");
     } catch (error) { setMessage("CSV import failed: " + (error instanceof Error ? error.message : "Unknown error.")); }
