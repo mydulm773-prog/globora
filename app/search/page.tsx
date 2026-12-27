@@ -66,6 +66,15 @@ export default function SearchPage() {
     void runSearch(text, lang);
   }
 
+  function toggleLanguage() {
+    const next = bn ? "en" : "bn";
+    setLang(next);
+    if (query.trim()) {
+      router.replace(`/search?q=${encodeURIComponent(query.trim())}&lang=${next}`);
+      void runSearch(query.trim(), next);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-white text-slate-800">
       <header className="sticky top-0 z-10 border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur sm:px-8">
@@ -76,7 +85,7 @@ export default function SearchPage() {
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={bn ? "যেকোনো কিছু খুঁজুন..." : "Search anything..."} aria-label="Search" className="min-w-0 flex-1 bg-transparent text-sm outline-none sm:text-base"/>
             <button type="submit" aria-label="Search" disabled={loading || !query.trim()} className="text-blue-700 disabled:opacity-40"><Search size={19}/></button>
           </form>
-          <button onClick={() => setLang(bn ? "en" : "bn")} className="shrink-0 rounded-full px-2 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">{bn ? "English" : "বাংলা"}</button>
+          <button onClick={toggleLanguage} className="shrink-0 rounded-full px-2 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">{bn ? "English" : "বাংলা"}</button>
         </div>
       </header>
 
