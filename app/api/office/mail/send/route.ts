@@ -5,8 +5,8 @@ import { createServerClient } from "@supabase/ssr";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = process.env.NEXT_PUBLIC_OFFICE_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_OFFICE_SUPABASE_ANON_KEY;
   const resendKey = process.env.RESEND_API_KEY;
   const from = process.env.GLOBORA_MAIL_FROM;
   if (!url || !anonKey) return NextResponse.json({ error: "Supabase server configuration is missing." }, { status: 503 });
