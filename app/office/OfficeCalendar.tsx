@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/office-supabase";
 
 type EventRow = {
   id: string; title: string; description: string; starts_at: string; ends_at: string | null;
