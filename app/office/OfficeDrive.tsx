@@ -78,6 +78,7 @@ export default function OfficeDrive() {
     void supabase.auth.getUser().then(({ data, error }) => {
       if (!alive) return;
       const uid = data.user?.id ?? null;
+      activeUserRef.current = uid;
       setUserId(uid);
       if (uid) void refresh(uid);
       else setMessage(error ? "Account check failed: " + error.message : "Sign in to use private Cloud Drive and Backup.");
