@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { getStoredFileName, isSafeBackupPath, validateBackupSnapshot } from "./backup-utils.mjs";
+
+const valid = {
+  app: "GLOBORA Office",
+  schemaVersion: 1,
+  userId: "user-123",
+  createdAt: "2026-12-20T10:00:00.000Z",
+  files: [{ module: "Writer", name: "Notes", content: { text: "Hello" }, created_at: "2026-12-19T10:00:00.000Z" }]
+};
+
+test("accepts a valid account-owned backup snapshot", () => {
+  assert.equal(validateBackupSnapshot(valid, "user-123"), null);
+});
+
+test("rejects another user's backup and unsupported schema", () => {
+  assert.match(validateBackupSnapshot(valid, "user-456"), /different account/);
+  assert.match(validateBackupSnapshot({ ...valid, schemaVersion: 99 }, "user-123"), /version/);
+});
+
+test("rejects duplicate and unsupported modules", () => {
+  assert.match(validateBackupSnapshot({ ...valid, files: [...valid.files, ...valid.files] }, "user-123"), /duplicate/);
+  assert.match(validateBackupSnapshot({ ...valid, files: [{ ...valid.files[0], module: "Unknown" }] }, "user-123"), /unsupported/);
+});
+
+test("rejects malformed rows, invalid content and oversized names", () => {
+  assert.match(validateBackupSnapshot({ ...valid, files: [null] }, "user-123"), /entry/);
+  assert.match(validateBackupSnapshot({ ...valid, files: [{ ...valid.files[0], content: [] }] }, "user-123"), /content/);
+  assert.match(validateBackupSnapshot({ ...valid, files: [{ ...valid.files[0], name: "x".repeat(161) }] }, "user-123"), /name/);
+});
+
+test("validates backup paths are confined to the current account folder", () => {
+  assert.equal(isSafeBackupPath("user-123/a.globora-backup.json", "user-123"), true);
+  assert.equal(isSafeBackupPath("user-456/a.globora-backup.json", "user-123"), false);
+  assert.equal(isSafeBackupPath("user-123/../other/a.globora-backup.json", "user-123"), false);
+  assert.equal(isSafeBackupPath("user-123/sub/a.globora-backup.json", "user-123"), false);
+});
+
+test("strips the generated storage prefix from drive filenames", () => {
+  assert.equal(getStoredFileName("1734680000000-123e4567-e89b-12d3-a456-426614174000-report.docx"), "report.docx");
+  assert.equal(getStoredFileName("report.docx"), "report.docx");
+});
+
+
+test("accepts a well-formed binary Drive file in a backup", () => {
+  const snapshot = { ...valid, binaryFiles: [{ name: "123-report.pdf", originalName: "report.pdf", contentType: "application/pdf", base64: "SGk=", size: 2 }] };
+  assert.equal(validateBackupSnapshot(snapshot, "user-123"), null);
+});
+
+test("rejects unsafe paths and mismatched binary sizes", () => {
+  const unsafe = { ...valid, binaryFiles: [{ name: "../escape", originalName: "x", contentType: "text/plain", base64: "SGk=", size: 2 }] };
+  const wrongSize = { ...valid, binaryFiles: [{ name: "safe.txt", originalName: "safe.txt", contentType: "text/plain", base64: "SGk=", size: 3 }] };
+  assert.match(validateBackupSnapshot(unsafe, "user-123"), /unsafe/);
+  assert.match(validateBackupSnapshot(wrongSize, "user-123"), /size/);
+});
