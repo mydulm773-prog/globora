@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { supabase } from "@/lib/office-supabase";
+import { officeSupabaseConfigured, supabase } from "@/lib/office-supabase";
 
 export default function OfficeAuthGate({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -13,6 +13,7 @@ export default function OfficeAuthGate({ children }: { children: React.ReactNode
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    if (!officeSupabaseConfigured) { setReady(true); return; }
     let alive = true;
     supabase.auth.getSession().then(({ data }) => {
       if (!alive) return;
@@ -47,6 +48,7 @@ export default function OfficeAuthGate({ children }: { children: React.ReactNode
   };
 
   if (!ready) return <main style={shell}><p>Loading secure GLOBORA Office sign-in…</p></main>;
+  if (!officeSupabaseConfigured) return <main style={shell}><section style={panel}><h1 style={heading}>GLOBORA Office setup required</h1><p style={subheading}>The separate Office Supabase project credentials are not available in this deployment. Sign-in is disabled until configuration is added.</p></section></main>;
   if (signedIn) return <>{children}<button onClick={async () => { await supabase.auth.signOut(); }} style={signOut}>Sign out of Office</button></>;
 
   return <main style={shell}>
