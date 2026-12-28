@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 
 type Profile = {
@@ -131,7 +132,7 @@ export default function GloboraDinPage() {
     <main className="min-h-screen bg-slate-50 text-slate-900">
       <header className="sticky top-0 z-20 border-b bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-          <a href="/" className="text-xl font-bold tracking-tight">GLOBORA <span className="text-indigo-600">Din</span></a>
+          <Link href="/" className="text-xl font-bold tracking-tight">GLOBORA <span className="text-indigo-600">Din</span></Link>
           <nav className="flex flex-wrap gap-4 text-sm font-medium"><a href="#profile">Profile</a><a href="#organizations">Organizations</a><a href="#connections">Connections</a><a href="#jobs">Jobs</a></nav>
         </div>
       </header>
