@@ -72,3 +72,41 @@ Date: 2026-12-28
 ## Current status
 
 This document records a read-only audit and a proposed safe sequence. No production code, database schema, data, auth settings, storage policies, or deployments have been changed by this audit.
+
+
+## Re-check: 2026-12-28 (connected-account inventory)
+
+### GitHub repository inventory
+The connected GitHub account's accessible repository listing currently includes:
+- `mydulm773-prog/globora`
+- `mydulm773-prog/globora-platform`
+- `mydulm773-prog/globora-android`
+- `mydulm773-prog/globora-office`
+- `mydulm773-prog/globora-search`
+- `mydulm773-prog/globora-infrastructure`
+
+It does not include `mydulm773-prog/globorabook` or `mydulm773-prog/globoradin`. The connected GitHub action catalog exposes repository read/write operations for files, branches, commits and pull requests, but no repository-creation operation. Therefore this connection cannot complete the creation of the two destination repositories.
+
+### Supabase project inventory
+The connected Supabase organization currently lists only:
+- `GLOBORA` — `pivvqzzvrgntrpvbyhcw`
+- `GLOBORA Office` — `ecbvewqjhfvjjihftxxj`
+
+No dedicated Book or Din Supabase projects are present in this account inventory. Book and Din remain schemas in the shared `GLOBORA` project. The Office project is separate and must remain untouched.
+
+### Vercel source-link and preview check
+The Vercel team currently has projects named `globorabook` and `globoradin`, but their Git source links are not the requested final architecture:
+- Vercel `globorabook` is linked to `mydulm773-prog/globora` (the combined repository). A READY preview exists for branch `work/globorabook-globoradin-functional`, but its deployed commit is `ec5fb9e0507480e84a0da93217fa64aa4ee03560`, not PR #21's current head `7ac423128dc8027bf1bf63338eaf79a0ea0f6219`.
+- Vercel `globoradin` is linked to `mydulm773-prog/globora-android`, not to a dedicated Din web repository. No preview deployment was found for `work/globorabook-globoradin-functional`.
+- The PR #21 head commit's combined GitHub status reports successful Vercel checks, but those checks alone do not prove that separate, correctly sourced Book and Din production deployments exist.
+
+### PR patch review note
+PR #23 changes the Din page from a marketplace/payout-first experience to a professional network using the `globoradin` schema, and changes host routing in `middleware.ts`. It preserves the Book root redirect. PR #22 is a separate alternative change to the same two files and is non-mergeable. Neither PR should be merged until its base/head relationship and checks are reviewed in the intended final repository layout.
+
+### Current blocker and safe next actions
+The split cannot be completed solely with the currently exposed connected actions:
+1. A GitHub repository-creation capability or user-created destination repositories are required for `globorabook` and `globoradin`.
+2. Dedicated Supabase projects require the user to choose the target organization and approve any nonzero quoted cost. No project has been created.
+3. After the repositories and free/approved Supabase projects exist, migrate only the reviewed product-specific code and version-controlled schema; then relink each Vercel project to its matching repository and run new builds from the final heads.
+
+No source code from PR #21–#23 has been merged, no database migration has been applied during this re-check, and no production deployment or Office resource has been changed.
