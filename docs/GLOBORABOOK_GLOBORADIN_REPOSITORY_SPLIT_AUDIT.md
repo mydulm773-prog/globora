@@ -176,3 +176,28 @@ This file inventory is a planning aid, not a claim that the extraction or migrat
 5. Do not change Supabase plan, create projects in another organization, pause projects, or move production data without explicit review and authorization.
 
 This addendum records verified blockers only. No production code, Supabase resource, data, credentials, Vercel source link, or production deployment was changed.
+
+
+
+## Re-check: 2026-12-28 (PR #26 head CI and deployment diagnostics)
+
+### Pull request state at commit 4fb3a4bf2474999b4d49201a215433ce16550af3
+- PR #26 remains Open and Draft; it is not merged.
+- GitHub currently reports `mergeable=true` (the earlier `false` observation is stale). Mergeability does not mean required checks have passed and does not remove the Draft state.
+- The GitHub Actions workflow `GLOBORA build check` completed successfully (run #374).
+- The commit's reported Vercel statuses are: `globorabook` success, `globora-main-official` failure, and `globora-office` failure. These statuses are completed, not pending.
+
+### Exact Vercel deployment evidence
+- `globorabook` deployment `dpl_J9ZHh8pjidbLsGw9w5Dd1yPr7JnY` is READY, but `target=null`: it is a Preview deployment, not Production. Its source is still `mydulm773-prog/globora`, branch `chore/book-din-repo-split-audit`, commit `4fb3a4bf2474999b4d49201a215433ce16550af3`.
+- `globora-main-official` deployment `dpl_BZT8DFFEdEsFgB7LrD6UFN5sK5fN` failed its build from the same source commit.
+- `globora-office` deployment `dpl_5KbQZ26Eam1j3EtuaAi9wC7SZCG3` also failed its build from the same source commit. Its build was inspected read-only; no Office source, settings, environment variables, or deployment configuration was changed.
+- The detailed build output for both failed projects shows Next.js static prerendering failed on `/admin/revenue`: `Error: Supabase URL or Key is missing. Check Vercel Environment Variables.` The build then exited with code 1. The generic Vercel error code is `lint_or_type_error`, but the captured terminal cause is the missing Supabase configuration during prerender, not a confirmed TypeScript diagnostic.
+- The failures occur because these Vercel projects build the combined repository. They do not prove that an independently extracted Book or Din repository has been built.
+
+### Updated decision
+- Keep PR #26 as Draft and do not merge it while the split is still a plan and the Vercel failures remain unresolved.
+- Do not add credentials, change environment settings, or alter the Office project to make these checks green as part of this audit.
+- The actual repository/database split remains blocked: the connected GitHub actions do not expose repository creation, and the GLOBORA Supabase Free organization has reached its two-project limit. Do not delete/pause either existing project or upgrade/pay without explicit authorization.
+- Continue only after the two destination repositories and two dedicated, eligible Supabase project slots are available. Then extract, test, and deploy each product independently before considering production release.
+
+This re-check is documentation-only. No application source, Supabase resource or data, Vercel project setting, production deployment, or GLOBORA Office asset was changed.
