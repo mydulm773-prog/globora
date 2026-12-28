@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Search, Globe, Users, BriefcaseBusiness, BrainCircuit, AppWindow } from "lucide-react";
 import styles from "./apps.module.css";
 
@@ -50,12 +51,12 @@ export default function AppsPage() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <a href="/" className={styles.logo}>
+        <Link href="/" className={styles.logo}>
           <span className={styles.logoMark}>G</span>
           <span>GLOBORA</span>
-        </a>
+        </Link>
         <div className={styles.headerRight}>
-          <a href="/" className={styles.homeLink}>Home</a>
+          <Link href="/" className={styles.homeLink}>Home</Link>
         </div>
       </header>
 
