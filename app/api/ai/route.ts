@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getEncoding } from "js-tiktoken";
+import { createClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 
@@ -264,6 +265,41 @@ function serviceError(status: number, stage: string) {
 
 export async function POST(request: NextRequest) {
   try {
+    const authorization = request.headers.get("authorization") ?? "";
+    const accessToken = authorization.startsWith("Bearer ")
+      ? authorization.slice(7).trim()
+      : "";
+
+    if (!accessToken) {
+      return NextResponse.json(
+        { error: "Please sign in to use GLOBORA AI." },
+        { status: 401 }
+      );
+    }
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (!supabaseUrl || !supabaseAnonKey) {
+      return NextResponse.json(
+        { error: "Authentication service is not configured." },
+        { status: 503 }
+      );
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    });
+
+    const { data: authData, error: authError } = await supabase.auth.getUser(accessToken);
+    if (authError || !authData.user) {
+      return NextResponse.json(
+        { error: "Your session is invalid or expired. Please sign in again." },
+        { status: 401 }
+      );
+    }
+
     const groqKey = process.env.GROQ_API_KEY;
     const openaiKey = process.env.OPENAI_API_KEY;
 
@@ -386,6 +422,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "A user message is required." },
         { status: 400 }
+      );
+    }
+
+    const { data: rateLimitRows, error: rateLimitError } = await supabase.rpc(
+      "consume_globora_ai_rate_limit",
+      { p_limit: 10, p_window_seconds: 60 }
+    );
+
+    if (rateLimitError || !Array.isArray(rateLimitRows) || !rateLimitRows[0]) {
+      console.error("GLOBORA AI RATE LIMIT CHECK FAILED");
+      return NextResponse.json(
+        { error: "Request protection is temporarily unavailable. Please try again." },
+        { status: 503 }
+      );
+    }
+
+    if (!rateLimitRows[0].allowed) {
+      return NextResponse.json(
+        { error: "You have reached the GLOBORA AI limit. Please try again shortly." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimitRows[0].retry_after ?? 60) },
+        }
       );
     }
 
