@@ -206,7 +206,7 @@ export default function Home() {
               const topic = String(data.get("topic") || "General enquiry");
               const message = String(data.get("message") || "").trim();
               const subject = encodeURIComponent("GLOBORA — " + topic);
-              const body = encodeURIComponent("Name: " + name + "\\nReply email: " + email + "\\nTopic: " + topic + "\\n\\nMessage:\\n" + message);
+              const body = encodeURIComponent("Name: " + name + "\nReply email: " + email + "\nTopic: " + topic + "\n\nMessage:\n" + message);
               window.location.href = "mailto:support-sm@globora.com?subject=" + subject + "&body=" + body;
             }}
           >
