@@ -1,54 +1,61 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import {
-  Search, Mail, Map, HardDrive, Images, Languages,
-  CalendarDays, Video, Newspaper, Users, MessageCircle,
-  Play, Bell, UserRound, Compass, Cloud, X, Grid3X3
-} from "lucide-react";
+import { Search, Globe, Users, BriefcaseBusiness, BrainCircuit, AppWindow } from "lucide-react";
 import styles from "./apps.module.css";
 
 const apps = [
-  { name: "Search", desc: "Search the web", icon: Search, href: "/", active: true },
-  { name: "Feed", desc: "Connect with people", icon: Users, href: "/feed", active: true },
-  { name: "Videos", desc: "Discover videos", icon: Play, href: "/videos", active: true },
-  { name: "Video Search", desc: "Find videos online", icon: Video, href: "/search", active: true },
-  { name: "Mail", desc: "Your email inbox", icon: Mail },
-  { name: "Maps", desc: "Explore the world", icon: Map },
-  { name: "Drive", desc: "Store your files", icon: HardDrive },
-  { name: "Photos", desc: "Your photo library", icon: Images },
-  { name: "Translate", desc: "Translate languages", icon: Languages },
-  { name: "Calendar", desc: "Plan your schedule", icon: CalendarDays },
-  { name: "Messenger", desc: "Chat with friends", icon: MessageCircle },
-  { name: "Reels", desc: "Short videos", icon: Video },
-  { name: "News", desc: "Explore the news", icon: Newspaper },
-  { name: "Notifications", desc: "Stay updated", icon: Bell },
-  { name: "Profile", desc: "Your GLOBORA profile", icon: UserRound },
-  { name: "Cloud", desc: "Your cloud space", icon: Cloud },
-  { name: "Explore", desc: "Discover more", icon: Compass },
+  {
+    name: "GLOBORA Search",
+    desc: "ওয়েব অনুসন্ধানের জন্য স্বতন্ত্র সার্চ অ্যাপ",
+    icon: Search,
+    href: "https://globora-search.vercel.app",
+    active: true,
+  },
+  {
+    name: "GLOBORA Browser",
+    desc: "ওয়েব ব্রাউজিংয়ের জন্য স্বতন্ত্র অ্যাপ",
+    icon: Globe,
+    active: false,
+  },
+  {
+    name: "GLOBORABook",
+    desc: "সামাজিক যোগাযোগ, পোস্ট ও কমিউনিটি",
+    icon: Users,
+    href: "https://globorabook.vercel.app",
+    active: true,
+  },
+  {
+    name: "GLOBORADin",
+    desc: "পেশাগত পরিচয়, সংযোগ ও চাকরি",
+    icon: BriefcaseBusiness,
+    href: "https://globoradin.vercel.app",
+    active: true,
+  },
+  {
+    name: "GLOBORA Office",
+    desc: "ডকুমেন্ট, স্প্রেডশিট ও প্রেজেন্টেশন",
+    icon: AppWindow,
+    href: "https://globora-official.vercel.app",
+    active: true,
+  },
+  {
+    name: "GLOBORA AI",
+    desc: "বাংলা ও ইংরেজি AI সহায়ক",
+    icon: BrainCircuit,
+    active: false,
+  },
 ];
 
 export default function AppsPage() {
-  const [query, setQuery] = useState("");
-
-  const filteredApps = apps.filter((app) =>
-    `${app.name} ${app.desc}`.toLowerCase().includes(query.toLowerCase())
-  );
-
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <Link href="/" className={styles.logo}>
+        <a href="/" className={styles.logo}>
           <span className={styles.logoMark}>G</span>
           <span>GLOBORA</span>
-        </Link>
-
+        </a>
         <div className={styles.headerRight}>
-          <Link href="/" className={styles.homeLink}>Home</Link>
-          <span className={styles.gridButton} aria-label="Apps">
-            <Grid3X3 size={21} />
-          </span>
+          <a href="/" className={styles.homeLink}>Home</a>
         </div>
       </header>
 
@@ -63,35 +70,18 @@ export default function AppsPage() {
             <span className={styles.red}>R</span>
             <span className={styles.blue}>A</span>
           </div>
-
-          <h1>Global Apps</h1>
-          <p>Everything you need, all in one place.</p>
-
-          <div className={styles.searchBox}>
-            <Search size={21} />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search your apps..."
-              aria-label="Search apps"
-            />
-            {query && (
-              <button onClick={() => setQuery("")} aria-label="Clear search">
-                <X size={18} />
-              </button>
-            )}
-          </div>
+          <h1>GLOBORA Apps</h1>
+          <p>একটি মূল ব্র্যান্ডের অধীনে ছয়টি স্বতন্ত্র পণ্য।</p>
         </div>
 
         <div className={styles.sectionHeading}>
-          <h2>Explore apps</h2>
-          <span>{filteredApps.length} apps</span>
+          <h2>আমাদের অ্যাপসমূহ</h2>
+          <span>৬টি পণ্য</span>
         </div>
 
         <div className={styles.grid}>
-          {filteredApps.map((app, index) => {
+          {apps.map((app, index) => {
             const Icon = app.icon;
-
             const card = (
               <div className={`${styles.appCard} ${!app.active ? styles.coming : ""}`}>
                 <div className={`${styles.iconBox} ${styles["icon" + (index % 8)]}`}>
@@ -99,27 +89,28 @@ export default function AppsPage() {
                 </div>
                 <div className={styles.appName}>{app.name}</div>
                 <div className={styles.description}>{app.desc}</div>
-                {!app.active && (
-                  <span className={styles.comingLabel}>Coming soon</span>
-                )}
+                {!app.active && <span className={styles.comingLabel}>প্রস্তুত হচ্ছে</span>}
               </div>
             );
 
             return app.active && app.href ? (
-              <Link href={app.href} className={styles.cardLink} key={app.name}>
+              <a
+                href={app.href}
+                className={styles.cardLink}
+                key={app.name}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${app.name} খুলুন`}
+              >
                 {card}
-              </Link>
+              </a>
             ) : (
-              <div className={styles.cardLink} key={app.name}>
+              <div className={styles.cardLink} key={app.name} aria-disabled="true">
                 {card}
               </div>
             );
           })}
         </div>
-
-        {filteredApps.length === 0 && (
-          <p className={styles.empty}>No apps found. Try another name.</p>
-        )}
 
         <footer className={styles.footer}>
           <span>GLOBORA</span> — Your World, Connected
