@@ -110,3 +110,44 @@ The split cannot be completed solely with the currently exposed connected action
 3. After the repositories and free/approved Supabase projects exist, migrate only the reviewed product-specific code and version-controlled schema; then relink each Vercel project to its matching repository and run new builds from the final heads.
 
 No source code from PR #21–#23 has been merged, no database migration has been applied during this re-check, and no production deployment or Office resource has been changed.
+
+
+## Product source-file ownership map (PR #21 inventory)
+
+The current implementation is a single Next.js app with product routes, not two independently buildable apps yet. PR #21's 30 changed paths group as follows:
+
+### Book-owned paths
+- `app/book/**` (account, feed, settings, admin, monetization, main Book page)
+- `supabase/functions/book-account-delete/**`
+- `supabase/functions/book-data-export/**`
+- Book migrations: `20261224154434_book_interactions_din_marketplace.sql` (shared migration; must be split by SQL object ownership), `20261224154547_book_social_messaging_media_profiles.sql`, `20261224160243_book_messaging_media_access_hardening.sql`, `20261224160500_protect_profile_phone_and_enable_book_realtime.sql` (contains both Book and Din profile grants; split), `20261225000100_book_user_settings.sql`, `20261225000200_book_privacy_and_notification_controls.sql`, `20261225000300_book_admin_activity_audit.sql`, `20261226000100_book_din_access_hardening.sql` (mixed; split).
+
+### Din-owned paths
+- `app/din/**` (currently represented by `app/din/page.tsx` in PR #21)
+- Din migration objects in `20261224154434_book_interactions_din_marketplace.sql` and `20261224155050_globoradin_earnings_and_payout_workflow.sql`
+- Din profile grants in `20261224160500_protect_profile_phone_and_enable_book_realtime.sql`
+- Din schema grants and `globoradin.request_payout(numeric,text)` grant/revoke statements in `20261226000100_book_din_access_hardening.sql`.
+
+### Shared concerns that must be deliberately redesigned, not copied blindly
+- `app/auth/**`: one shared account/auth experience currently; choose whether each product gets a self-contained auth route and distinct Supabase client/env config. User requirement is separate auth/project isolation, so final clients must not point to the same project.
+- `app/api/revenue/webhook/route.ts`: shared endpoint currently writes into the Din earnings ledger. Move it to Din only or make a strictly isolated Din endpoint; do not ship it in Book.
+- `app/messages/**`, `app/notifications/**`, `app/feed/**`: currently shared top-level routes. Verify whether these are Book-only before moving; do not assume the path name implies product ownership.
+- `app/page.tsx`, `middleware.ts`, `lib/**`, `package.json`, `tsconfig.json`, shared UI/styles/config: each new repository needs its own tested root app, product-specific middleware, and environment variable validation.
+- `docs/production-integrations.md`: split product-specific provider requirements and keep secrets out of docs/source control.
+
+### Important implementation gaps from source review
+- The PR's `app/auth/page.tsx` uses the shared Supabase client and email/password plus a phone-verification flow; this does not itself prove separate Book and Din auth. Reimplement or configure each product's auth client against its own project and test confirmation/OTP end to end.
+- `app/api/revenue/webhook/route.ts` requires server-only `SUPABASE_SERVICE_ROLE_KEY` and a signed webhook secret. It must remain server-side and must never be exposed in a browser bundle. A webhook endpoint is not evidence that a real settlement provider is connected.
+- The Book UI and Din UI currently live under the same Next.js root and share package/config. They cannot be represented as two production-independent source repositories until root configs, imports, shared components, and deployment settings are split and independently built.
+- Migration files combine Book and Din objects in at least three places. They must be decomposed into separate per-project migration histories and applied only after a clean-database rehearsal. Do not apply the existing mixed migration set to either new project unchanged.
+- The current `middleware.ts` only redirects the root of `globorabook.vercel.app`; it is not a product-aware host router for two separate apps.
+
+### Split execution order after destination resources exist
+1. Create empty private destination repositories and confirm their default branches.
+2. Create/approve two dedicated Supabase projects, one for Book and one for Din; capture project IDs, regions, and public project URLs without copying secrets into chat.
+3. Extract Book-owned and Din-owned paths separately; resolve shared auth, shared top-level routes, UI components, package/config, and environment variables.
+4. Produce two independent migration directories from reviewed SQL object ownership; rehearse each against a clean project and compare schema/policies.
+5. Run independent typecheck/build/test and two-user cross-project negative-access tests.
+6. Relink the existing Vercel projects to the correct new repositories, set product-specific environment variables, deploy preview, verify auth, storage, RLS, and only then request production approval.
+
+This file inventory is a planning aid, not a claim that the extraction or migrations have been performed.
