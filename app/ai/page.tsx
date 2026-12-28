@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
+import { supabase } from "@/lib/supabase";
 import { useState, useRef, useEffect, FormEvent } from "react";
 import {
   Bot,
