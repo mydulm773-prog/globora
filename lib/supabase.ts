@@ -5,14 +5,14 @@ let client: SupabaseClient | undefined;
 function getSupabaseClient(): SupabaseClient {
   if (client) return client;
 
-  // Office has an isolated Supabase project and intentionally uses its own
-  // environment-variable namespace. Other products use the standard names.
+  // Standard variables belong to the current product deployment (Book or
+  // GLOBORA Main Official). Office falls back to its isolated namespace.
   const supabaseUrl =
-    process.env.NEXT_PUBLIC_OFFICE_SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL;
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_OFFICE_SUPABASE_URL;
   const supabaseKey =
-    process.env.NEXT_PUBLIC_OFFICE_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_OFFICE_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
     throw new Error(
