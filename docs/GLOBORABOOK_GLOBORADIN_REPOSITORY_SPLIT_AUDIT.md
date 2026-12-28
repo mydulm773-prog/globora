@@ -151,3 +151,28 @@ The current implementation is a single Next.js app with product routes, not two 
 6. Relink the existing Vercel projects to the correct new repositories, set product-specific environment variables, deploy preview, verify auth, storage, RLS, and only then request production approval.
 
 This file inventory is a planning aid, not a claim that the extraction or migrations have been performed.
+
+
+## Re-check: 2026-12-28 (Free-plan capacity and Vercel source verification)
+
+### Supabase organization capacity
+- The GLOBORA organization ID is `lqsdimqpaivojlleygpl`; its current plan is `free`.
+- The organization currently has exactly two active healthy projects: `GLOBORA` (`pivvqzzvrgntrpvbyhcw`) and `GLOBORA Office` (`ecbvewqjhfvjjihftxxj`).
+- A fresh project-cost quote returned `$0/month` for project creation, but project creation was rejected because the organization has reached the Free-plan limit of two active projects.
+- No project was paused, deleted, upgraded, or modified. The Office project remains untouched.
+- Safe decision: do not pause or delete either existing project to make room. Do not upgrade or incur charges without a separate explicit decision. Revisit dedicated projects only if a no-cost eligible organization/capacity becomes available, or after an explicitly approved plan change.
+
+### Vercel source verification (latest project and deployment records)
+- Vercel project `globorabook` (`prj_14nwT7wkIj1f1qyC92rckkbohPQU`) is not live (`live:false`). Its latest deployment is READY but has `target:null` (preview), branch `chore/book-din-repo-split-audit`, commit `92fad3800d5d1cdfc24d019b9cf6a8215f4803fe`, and source metadata `mydulm773-prog/globora`.
+- Vercel project `globoradin` (`prj_XZgopPg3L8KHxQKGnLxAkSMeX8RK`) is not live (`live:false`). Its latest deployment is READY but has `target:null` (preview), branch `fix/gloradin-professional-network-home-clean`, commit `2cf6709c7233a6393c4a83917f709cae850c20a7`, and source metadata `mydulm773-prog/globora`.
+- Therefore both Vercel projects currently deploy from the same combined GitHub repository. READY preview status must not be described as a live production deployment.
+- The earlier Vercel source note above is superseded where it conflicts with these latest direct project/deployment records.
+
+### Revised blockers and next safe sequence
+1. Keep both existing Supabase projects intact; no Free-plan capacity remains for two new projects in this organization.
+2. Continue read-only code ownership and migration-history review in the combined repository. Do not apply mixed migrations to production.
+3. Obtain the two destination GitHub repositories through an available repository-creation capability or user-created empty private repositories. The connected GitHub action catalog currently has no repository-creation operation.
+4. Do not relink Vercel projects until the matching destination repositories exist and independently pass build/test checks.
+5. Do not change Supabase plan, create projects in another organization, pause projects, or move production data without explicit review and authorization.
+
+This addendum records verified blockers only. No production code, Supabase resource, data, credentials, Vercel source link, or production deployment was changed.
