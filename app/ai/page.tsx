@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
+import { supabase } from "@/lib/supabase";
 import { useState, useRef, useEffect, FormEvent } from "react";
 import {
   Bot,
@@ -163,10 +164,18 @@ export default function AIPage() {
     setLoading(true);
 
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+
+      if (!accessToken) {
+        throw new Error("Please sign in to use GLOBORA AI.");
+      }
+
       const response = await fetch("/api/ai", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
           messages: updatedContextMessages,

@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getEncoding } from "js-tiktoken";
+import { createClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 
-const MAX_MESSAGES = 10000;
-const MAX_USER_MESSAGE_LENGTH = 100000;
-const MAX_ASSISTANT_MESSAGE_LENGTH = 262144;
-const MAX_SUMMARY_LENGTH = 30000;
+const MAX_REQUEST_BYTES = 1_500_000;
+const MAX_MESSAGES = 200;
+const MAX_USER_MESSAGE_LENGTH = 20000;
+const MAX_ASSISTANT_MESSAGE_LENGTH = 24000;
+const MAX_SUMMARY_LENGTH = 10000;
 
-const PROMPT_TOKEN_TARGET = 45000;
+const PROMPT_TOKEN_TARGET = 24000;
 const SUMMARY_CHUNK_TOKENS = 8000;
-const MAX_SUMMARY_CHUNKS = 20;
+const MAX_SUMMARY_CHUNKS = 10;
 
 const encoder = getEncoding("o200k_base");
 
@@ -263,6 +265,41 @@ function serviceError(status: number, stage: string) {
 
 export async function POST(request: NextRequest) {
   try {
+    const authorization = request.headers.get("authorization") ?? "";
+    const accessToken = authorization.startsWith("Bearer ")
+      ? authorization.slice(7).trim()
+      : "";
+
+    if (!accessToken) {
+      return NextResponse.json(
+        { error: "Please sign in to use GLOBORA AI." },
+        { status: 401 }
+      );
+    }
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (!supabaseUrl || !supabaseAnonKey) {
+      return NextResponse.json(
+        { error: "Authentication service is not configured." },
+        { status: 503 }
+      );
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    });
+
+    const { data: authData, error: authError } = await supabase.auth.getUser(accessToken);
+    if (authError || !authData.user) {
+      return NextResponse.json(
+        { error: "Your session is invalid or expired. Please sign in again." },
+        { status: 401 }
+      );
+    }
+
     const groqKey = process.env.GROQ_API_KEY;
     const openaiKey = process.env.OPENAI_API_KEY;
 
@@ -280,9 +317,50 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
-    const messages = body?.messages;
-    const incomingSummary = body?.summary ?? "";
+    const contentType = request.headers.get("content-type") ?? "";
+    if (!contentType.toLowerCase().includes("application/json")) {
+      return NextResponse.json(
+        { error: "Content-Type must be application/json." },
+        { status: 415 }
+      );
+    }
+
+    const declaredLength = Number(request.headers.get("content-length") ?? 0);
+    if (declaredLength > MAX_REQUEST_BYTES) {
+      return NextResponse.json(
+        { error: "This request is too large. Please shorten the conversation." },
+        { status: 413 }
+      );
+    }
+
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+      return NextResponse.json(
+        { error: "This request is too large. Please shorten the conversation." },
+        { status: 413 }
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json(
+        { error: "Request body must contain valid JSON." },
+        { status: 400 }
+      );
+    }
+
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: "Please send a valid conversation." },
+        { status: 400 }
+      );
+    }
+
+    const payload = body as Record<string, unknown>;
+    const messages = payload.messages;
+    const incomingSummary = payload.summary ?? "";
 
     if (
       !Array.isArray(messages) ||
@@ -344,6 +422,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "A user message is required." },
         { status: 400 }
+      );
+    }
+
+    const { data: rateLimitRows, error: rateLimitError } = await supabase.rpc(
+      "consume_globora_ai_rate_limit",
+      { p_limit: 10, p_window_seconds: 60 }
+    );
+
+    if (rateLimitError || !Array.isArray(rateLimitRows) || !rateLimitRows[0]) {
+      console.error("GLOBORA AI RATE LIMIT CHECK FAILED");
+      return NextResponse.json(
+        { error: "Request protection is temporarily unavailable. Please try again." },
+        { status: 503 }
+      );
+    }
+
+    if (!rateLimitRows[0].allowed) {
+      return NextResponse.json(
+        { error: "You have reached the GLOBORA AI limit. Please try again shortly." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimitRows[0].retry_after ?? 60) },
+        }
       );
     }
 
@@ -498,7 +599,7 @@ export async function POST(request: NextRequest) {
           },
           body: JSON.stringify({
             model: "gpt-6.2-astra",
-            max_completion_tokens: 65536,
+            max_completion_tokens: 8192,
             messages: [
               {
                 role: "system",
