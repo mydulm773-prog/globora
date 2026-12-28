@@ -3,7 +3,7 @@
 import Link from "next/link";
 import {
   ArrowRight, ArrowUpRight, Globe2, Search, Compass, Users,
-  BriefcaseBusiness, FileText, Sparkles, ShieldCheck, Menu, X,
+  BriefcaseBusiness, FileText, Sparkles, ShieldCheck, Menu, X, Mail,
   Layers3, Zap, ChevronRight
 } from "lucide-react";
 import { useState } from "react";
@@ -45,6 +45,7 @@ export default function Home() {
           <a className="transition hover:text-cyan-200" href="#products">Products</a>
           <a className="transition hover:text-cyan-200" href="#vision">Our vision</a>
           <a className="transition hover:text-cyan-200" href="#principles">Principles</a>
+          <a className="transition hover:text-cyan-200" href="#contact">Contact</a>
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
@@ -59,7 +60,7 @@ export default function Home() {
       </header>
 
       {menuOpen && <nav className="relative z-30 mx-5 rounded-2xl border border-white/10 bg-[#0d2038] p-3 md:hidden" aria-label="Mobile navigation">
-        {[["Products","#products"],["Our vision","#vision"],["Principles","#principles"]].map(([label,href]) => <a key={href} href={href} onClick={closeMenu} className="block rounded-xl px-4 py-3 text-sm text-slate-200 hover:bg-white/5">{label}</a>)}
+        {[["Products","#products"],["Our vision","#vision"],["Principles","#principles"],["Contact","#contact"]].map(([label,href]) => <a key={href} href={href} onClick={closeMenu} className="block rounded-xl px-4 py-3 text-sm text-slate-200 hover:bg-white/5">{label}</a>)}
       </nav>}
 
       <section className="relative z-10 mx-auto grid min-h-[690px] max-w-[1240px] items-center gap-12 px-5 pb-20 pt-16 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:gap-8 lg:pb-28 lg:pt-20">
@@ -182,6 +183,56 @@ export default function Home() {
         </div>
       </section>
 
+
+      <section id="contact" className="relative z-10 border-t border-white/10 bg-[#08182a] py-24 sm:py-28">
+        <div className="mx-auto grid max-w-[1240px] gap-12 px-5 sm:px-8 lg:grid-cols-[.9fr_1.1fr]">
+          <div>
+            <p className="mb-4 text-[10px] font-extrabold tracking-[.24em] text-cyan-300">CONTACT GLOBORA</p>
+            <h2 className="text-4xl font-extrabold leading-tight tracking-[-.05em] sm:text-5xl">Let’s start a conversation.</h2>
+            <p className="mt-6 max-w-[440px] text-sm leading-7 text-slate-300">For general questions, partnerships and funding enquiries, contact the GLOBORA team. This page does not collect payments or bank details.</p>
+            <a href="mailto:support-sm@globora.com?subject=GLOBORA%20enquiry" className="mt-8 inline-flex items-center gap-3 rounded-full border border-cyan-200/25 bg-cyan-200/[0.06] px-5 py-3.5 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-200/10">
+              <Mail size={17} /> Email GLOBORA <ArrowUpRight size={15} />
+            </a>
+            <p className="mt-4 text-xs leading-6 text-slate-500">Your email app will open with a prepared message. You will review and send it yourself.</p>
+          </div>
+          <form
+            className="rounded-[24px] border border-white/10 bg-white/[0.035] p-6 sm:p-8"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const data = new FormData(form);
+              const name = String(data.get("name") || "").trim();
+              const email = String(data.get("email") || "").trim();
+              const topic = String(data.get("topic") || "General enquiry");
+              const message = String(data.get("message") || "").trim();
+              const subject = encodeURIComponent("GLOBORA — " + topic);
+              const body = encodeURIComponent("Name: " + name + "\nReply email: " + email + "\nTopic: " + topic + "\n\nMessage:\n" + message);
+              window.location.href = "mailto:support-sm@globora.com?subject=" + subject + "&body=" + body;
+            }}
+          >
+            <h3 className="text-xl font-bold">Send an enquiry</h3>
+            <p className="mt-2 text-xs leading-6 text-slate-400">Please do not include passwords, payment credentials or sensitive personal information.</p>
+            <label className="mt-6 block text-xs font-semibold text-slate-300" htmlFor="contact-name">Name</label>
+            <input id="contact-name" name="name" required maxLength={100} autoComplete="name" className="mt-2 w-full rounded-xl border border-white/10 bg-[#071426] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-200/50" placeholder="Your name" />
+            <label className="mt-5 block text-xs font-semibold text-slate-300" htmlFor="contact-email">Reply email</label>
+            <input id="contact-email" name="email" type="email" required maxLength={254} autoComplete="email" className="mt-2 w-full rounded-xl border border-white/10 bg-[#071426] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-200/50" placeholder="you@example.com" />
+            <label className="mt-5 block text-xs font-semibold text-slate-300" htmlFor="contact-topic">Enquiry type</label>
+            <select id="contact-topic" name="topic" className="mt-2 w-full rounded-xl border border-white/10 bg-[#071426] px-4 py-3 text-sm text-white outline-none focus:border-cyan-200/50">
+              <option>General enquiry</option>
+              <option>Partnership</option>
+              <option>Funding enquiry</option>
+              <option>Media enquiry</option>
+            </select>
+            <label className="mt-5 block text-xs font-semibold text-slate-300" htmlFor="contact-message">Message</label>
+            <textarea id="contact-message" name="message" required minLength={10} maxLength={3000} rows={5} className="mt-2 w-full resize-y rounded-xl border border-white/10 bg-[#071426] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-200/50" placeholder="How can we help?" />
+            <button type="submit" className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-cyan-300 px-6 py-3.5 text-sm font-extrabold text-[#071426] transition hover:bg-cyan-200">
+              Prepare email <ArrowRight size={16} />
+            </button>
+            <p className="mt-3 text-center text-[11px] leading-5 text-slate-500">Submitting opens your email app; it does not send or store the message automatically.</p>
+          </form>
+        </div>
+      </section>
+
       <footer className="relative z-10 border-t border-white/10 bg-[#050f1d]">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-5 py-10 sm:px-8 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
@@ -189,7 +240,7 @@ export default function Home() {
             <span><b className="block text-sm tracking-[.16em]">GLOBORA</b><small className="text-[10px] text-slate-500">Discover beyond boundaries.</small></span>
           </div>
           <nav className="flex flex-wrap gap-x-6 gap-y-3 text-[11px] text-slate-400" aria-label="Footer navigation">
-            <a className="hover:text-cyan-200" href="#products">Products</a><a className="hover:text-cyan-200" href="#vision">Our vision</a><a className="hover:text-cyan-200" href="#principles">Principles</a>
+            <a className="hover:text-cyan-200" href="#products">Products</a><a className="hover:text-cyan-200" href="#vision">Our vision</a><a className="hover:text-cyan-200" href="#principles">Principles</a><a className="hover:text-cyan-200" href="#contact">Contact</a>
           </nav>
           <p className="text-[10px] text-slate-600">© {new Date().getFullYear()} GLOBORA. All rights reserved.</p>
         </div>
